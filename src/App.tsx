@@ -193,11 +193,12 @@ export default function App() {
       <AnimatedHeroBackground animated={heroAnimated} />
 
       {/* Top Bar with Uploaded Emblem Crest */}
-      <header className="sticky top-0 z-30 h-14 border-b border-[#1E293B]/80 bg-[#05080F]/85 px-4 sm:px-6 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 border-b border-[#1E293B]/80 bg-[#05080F]/82 pt-[env(safe-area-inset-top)] px-3.5 sm:px-6">
+        <div className="h-14 flex items-center justify-between gap-2.5 sm:gap-4">
         <button
           type="button"
           onClick={() => setTab('voice')}
-          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <img
             src="/assets/aistudio/Neon_Gaming_Voice_Emblem_7f44cebd.png"
@@ -226,37 +227,38 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setHeroAnimated((a) => !a)}
             title="Toggle background anime animation"
-            className={`hidden md:inline-flex items-center rounded-lg border px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center rounded-lg border px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               heroAnimated
                 ? 'border-[#00D4FF]/40 bg-[#00D4FF]/10 text-[#00D4FF]'
                 : 'border-[#1E293B] bg-[#0E141F]/90 text-slate-400'
             }`}
           >
-            {heroAnimated ? 'FX ON' : 'FX OFF'}
+            {heroAnimated ? 'FX' : 'OFF'}
           </button>
           <PWAInstallButton compact />
           <button
             type="button"
             onClick={() => handleUpdateOverlay({ enabled: !overlayConfig.enabled })}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               overlayConfig.enabled
                 ? 'border border-[#00D4FF]/50 bg-[#00D4FF]/10 text-[#00D4FF]'
                 : 'bg-[#00D4FF] text-[#04131A]'
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            {overlayConfig.enabled ? 'Hide' : 'Overlay'}
+            <span className="hidden sm:inline">{overlayConfig.enabled ? 'Hide' : 'Overlay'}</span>
           </button>
+        </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 py-5 sm:px-6 pb-20 sm:pb-8">
+      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-3.5 py-4 sm:px-6 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
         {tab === 'voice' && (
           <SquadVoiceView
             status={squad.status}
@@ -374,11 +376,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Lightweight 4-Tab Mobile Bottom Bar (no blur) */}
+      {/* Lightweight 4-Tab Mobile Bottom Bar with Safe-Area Inset */}
       <nav
         aria-label="Mobile navigation"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1E293B] bg-[#0A0F18] grid grid-cols-4 h-14"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1E293B]/90 bg-[#0A0F18]/95 pb-[env(safe-area-inset-bottom)]"
       >
+        <div className="grid grid-cols-4 h-[60px]">
         {navItems.map((item) => {
           const active = tab === item.id;
           return (
@@ -386,7 +389,7 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer active:scale-95 transition-transform ${
                 active ? 'text-[#00D4FF]' : 'text-slate-400'
               }`}
             >
@@ -395,6 +398,7 @@ export default function App() {
             </button>
           );
         })}
+        </div>
       </nav>
 
       {/* Zero-Blur Squad Voice Floating Overlay */}

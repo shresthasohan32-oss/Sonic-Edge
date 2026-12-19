@@ -140,7 +140,7 @@ class SonicAudioEngine(private val context: Context) {
                     if (now - lastEmitMs < 65L) continue
                     lastEmitMs = now
 
-                    if (cfg.muted) {
+                    if (cfg.muted || (cfg.pttEnabled && !cfg.pttHeld)) {
                         SonicState.update { it.copy(levelDb = -60.0, speaking = false) }
                         continue
                     }

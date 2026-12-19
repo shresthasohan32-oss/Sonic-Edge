@@ -1,20 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_frame"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/se_bg">
 
-    <!-- Full-bleed Anime Hero Backdrop -->
+    <!-- Full-bleed Vivid Animated Anime Hero Backdrop -->
     <ImageView
         android:id="@+id/iv_hero_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:src="@drawable/bg_anime_hero"
         android:scaleType="centerCrop"
-        android:alpha="0.45"
+        android:alpha="0.78"
         android:contentDescription="@null" />
 
-    <!-- Dark Gradient Scrim for Crisp Readability -->
+    <!-- Animated Cyan Energy Sweep Beam -->
+    <View
+        android:id="@+id/v_energy_sweep"
+        android:layout_width="220dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_energy_sweep"
+        android:rotation="12"
+        android:alpha="0.65" />
+
+    <!-- Lighter Gradient Scrim so Anime Character Shines Behind Cards -->
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -25,16 +35,17 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Header Bar -->
+        <!-- Safe-Area Top Header Bar (padded dynamically for notch/punch-hole) -->
         <LinearLayout
+            android:id="@+id/top_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingHorizontal="16dp"
-            android:paddingTop="14dp"
+            android:paddingTop="12dp"
             android:paddingBottom="10dp"
-            android:background="#CC05080F">
+            android:background="#B805080F">
 
             <ImageView
                 android:layout_width="40dp"
@@ -63,7 +74,7 @@
                     android:id="@+id/tv_header_status"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="v2.0 · Native DSP Ready"
+                    android:text="v2.1 · Native DSP Ready"
                     android:textColor="@color/se_cyan"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -71,23 +82,22 @@
             <TextView
                 android:id="@+id/btn_fx_toggle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="36dp"
+                android:gravity="center"
                 android:text="FX ON"
                 android:textColor="@color/se_cyan"
                 android:textSize="11sp"
                 android:textStyle="bold"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="6dp"
+                android:paddingHorizontal="12dp"
                 android:background="@drawable/bg_btn_dark" />
         </LinearLayout>
 
-        <!-- Divider -->
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#261E293B" />
+            android:background="#331E293B" />
 
-        <!-- Scrollable Content Area -->
+        <!-- Comfortable Scrollable Content Area -->
         <ScrollView
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -96,21 +106,313 @@
             android:clipToPadding="false"
             android:paddingHorizontal="14dp"
             android:paddingTop="14dp"
-            android:paddingBottom="18dp">
+            android:paddingBottom="20dp">
 
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
-                <!-- TAB 1: VOICE ENHANCER -->
+                <!-- TAB 1: TEAM / SQUAD -->
                 <LinearLayout
-                    android:id="@+id/tab_voice"
+                    android:id="@+id/tab_team"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:visibility="visible">
 
-                    <!-- Hero Status Card -->
+                    <!-- Team Code Hero Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card_cyan"
+                        android:orientation="vertical"
+                        android:padding="16dp"
+                        android:layout_marginBottom="12dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="YOUR SQUAD TEAM"
+                            android:textColor="@color/se_cyan"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.08" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:layout_marginTop="8dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="SQUAD CODE"
+                                    android:textColor="@color/se_muted"
+                                    android:textSize="10sp" />
+
+                                <TextView
+                                    android:id="@+id/tv_team_code"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="SE492X"
+                                    android:textColor="@color/se_cyan"
+                                    android:textSize="26sp"
+                                    android:textStyle="bold"
+                                    android:letterSpacing="0.14" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/btn_new_code"
+                                android:layout_width="wrap_content"
+                                android:layout_height="40dp"
+                                android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:text="NEW"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                android:background="@drawable/bg_btn_dark" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginTop="12dp">
+
+                            <TextView
+                                android:id="@+id/btn_copy_code"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:text="COPY CODE"
+                                android:textColor="@color/se_text"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/btn_share_invite"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="8dp"
+                                android:gravity="center"
+                                android:text="SHARE INVITE"
+                                android:textColor="@color/se_cyan_dark"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:background="@drawable/bg_btn_cyan" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Callsign Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="14dp"
+                        android:layout_marginBottom="12dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="YOUR CALLSIGN"
+                            android:textColor="@color/se_muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.06" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginTop="8dp">
+
+                            <EditText
+                                android:id="@+id/et_callsign"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:hint="Enter gamer name"
+                                android:textColor="@color/se_text"
+                                android:textColorHint="@color/se_dim"
+                                android:textSize="13sp"
+                                android:singleLine="true"
+                                android:paddingHorizontal="12dp"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/btn_save_callsign"
+                                android:layout_width="76dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:gravity="center"
+                                android:text="SAVE"
+                                android:textColor="@color/se_cyan_dark"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:background="@drawable/bg_btn_cyan" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Add Squad Member & Roster -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="SQUAD ROSTER"
+                                android:textColor="@color/se_muted"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="0.06" />
+
+                            <TextView
+                                android:id="@+id/tv_roster_count"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="1 Player"
+                                android:textColor="@color/se_cyan"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginTop="10dp">
+
+                            <EditText
+                                android:id="@+id/et_member_name"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:hint="Teammate name"
+                                android:textColor="@color/se_text"
+                                android:textColorHint="@color/se_dim"
+                                android:textSize="13sp"
+                                android:singleLine="true"
+                                android:paddingHorizontal="12dp"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/btn_add_member"
+                                android:layout_width="76dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:gravity="center"
+                                android:text="ADD"
+                                android:textColor="@color/se_cyan_dark"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:background="@drawable/bg_btn_cyan" />
+                        </LinearLayout>
+
+                        <!-- Role Picker Row -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginTop="8dp">
+
+                            <TextView
+                                android:id="@+id/role_igl"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:text="IGL"
+                                android:textColor="@color/se_cyan_dark"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                android:background="@drawable/bg_btn_cyan" />
+
+                            <TextView
+                                android:id="@+id/role_rusher"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="6dp"
+                                android:gravity="center"
+                                android:text="Rusher"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/role_sniper"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="6dp"
+                                android:gravity="center"
+                                android:text="Sniper"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/role_support"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="6dp"
+                                android:gravity="center"
+                                android:text="Support"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:background="@drawable/bg_btn_dark" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/roster_container"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:layout_marginTop="10dp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Tip: Live internet voice rooms run in the web version so this APK stays 100% offline with zero ads or tracking."
+                            android:textColor="@color/se_muted"
+                            android:textSize="11sp"
+                            android:layout_marginTop="10dp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- TAB 2: VOICE ENHANCER -->
+                <LinearLayout
+                    android:id="@+id/tab_voice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -144,7 +446,7 @@
                                     android:id="@+id/tv_level"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Input: -60.0 dBFS · Gate Closed"
+                                    android:text="Input: -60.0 dBFS · Standby"
                                     android:textColor="@color/se_muted"
                                     android:textSize="12sp"
                                     android:layout_marginTop="2dp" />
@@ -158,8 +460,8 @@
                                 android:textColor="@color/se_muted"
                                 android:textSize="10sp"
                                 android:textStyle="bold"
-                                android:paddingHorizontal="8dp"
-                                android:paddingVertical="4dp"
+                                android:paddingHorizontal="9dp"
+                                android:paddingVertical="5dp"
                                 android:background="@drawable/bg_btn_dark" />
                         </LinearLayout>
 
@@ -171,7 +473,7 @@
                             android:max="60"
                             android:progress="0"
                             android:progressTint="@color/se_cyan"
-                            android:progressBackgroundTint="#1E293B"
+                            android:progressBackgroundTint="#223047"
                             android:layout_marginTop="12dp" />
 
                         <LinearLayout
@@ -183,7 +485,7 @@
                             <TextView
                                 android:id="@+id/btn_toggle_mic"
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
+                                android:layout_height="46dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="START MIC ENGINE"
@@ -194,8 +496,8 @@
 
                             <TextView
                                 android:id="@+id/btn_quick_mute"
-                                android:layout_width="90dp"
-                                android:layout_height="44dp"
+                                android:layout_width="92dp"
+                                android:layout_height="46dp"
                                 android:layout_marginStart="8dp"
                                 android:gravity="center"
                                 android:text="MUTE"
@@ -203,6 +505,39 @@
                                 android:textSize="12sp"
                                 android:textStyle="bold"
                                 android:background="@drawable/bg_btn_dark" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginTop="8dp">
+
+                            <TextView
+                                android:id="@+id/btn_ptt_mode"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:text="OPEN MIC"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/btn_ptt_hold"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="8dp"
+                                android:gravity="center"
+                                android:text="HOLD TO TALK"
+                                android:textColor="@color/se_cyan"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                android:background="@drawable/bg_btn_dark"
+                                android:visibility="gone" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -233,7 +568,7 @@
                             <TextView
                                 android:id="@+id/preset_tournament"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="40dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="Tournament"
@@ -245,7 +580,7 @@
                             <TextView
                                 android:id="@+id/preset_headphone"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="40dp"
                                 android:layout_weight="1"
                                 android:layout_marginStart="6dp"
                                 android:gravity="center"
@@ -257,7 +592,7 @@
                             <TextView
                                 android:id="@+id/preset_lowcpu"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="40dp"
                                 android:layout_weight="1"
                                 android:layout_marginStart="6dp"
                                 android:gravity="center"
@@ -276,7 +611,7 @@
                             <TextView
                                 android:id="@+id/preset_voice"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="40dp"
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:text="Voice Focus"
@@ -287,7 +622,7 @@
                             <TextView
                                 android:id="@+id/preset_balanced"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="40dp"
                                 android:layout_weight="1"
                                 android:layout_marginStart="6dp"
                                 android:gravity="center"
@@ -307,7 +642,7 @@
                             android:layout_marginTop="8dp" />
                     </LinearLayout>
 
-                    <!-- Live Voice Filter Toggles -->
+                    <!-- Live Voice Filters -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -324,14 +659,14 @@
                             android:textSize="11sp"
                             android:textStyle="bold"
                             android:letterSpacing="0.08"
-                            android:layout_marginBottom="8dp" />
+                            android:layout_marginBottom="6dp" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
-                            android:paddingVertical="6dp">
+                            android:paddingVertical="8dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -372,7 +707,7 @@
                             android:layout_height="wrap_content"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
-                            android:paddingVertical="6dp">
+                            android:paddingVertical="8dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -413,7 +748,7 @@
                             android:layout_height="wrap_content"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
-                            android:paddingVertical="6dp">
+                            android:paddingVertical="8dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -443,13 +778,50 @@
                                 android:layout_height="wrap_content"
                                 android:checked="true" />
                         </LinearLayout>
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="#261E293B"
+                            android:layout_marginVertical="6dp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Voice Clarity Boost"
+                                android:textColor="@color/se_text"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/tv_clarity_val"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="65%"
+                                android:textColor="@color/se_cyan"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <SeekBar
+                            android:id="@+id/sb_clarity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:max="100"
+                            android:progress="65"
+                            android:progressTint="@color/se_cyan"
+                            android:thumbTint="@color/se_cyan" />
                     </LinearLayout>
 
-                    <!-- Quick Floating Overlay Button -->
                     <TextView
                         android:id="@+id/btn_quick_overlay"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="46dp"
                         android:gravity="center"
                         android:text="LAUNCH FLOATING OVERLAY OVER GAMES"
                         android:textColor="@color/se_text"
@@ -458,7 +830,7 @@
                         android:background="@drawable/bg_btn_dark" />
                 </LinearLayout>
 
-                <!-- TAB 2: AUDIO EQ & GATE -->
+                <!-- TAB 3: AUDIO EQ & GATE -->
                 <LinearLayout
                     android:id="@+id/tab_audio"
                     android:layout_width="match_parent"
@@ -491,9 +863,63 @@
                             android:textColor="@color/se_muted"
                             android:textSize="11sp"
                             android:layout_marginTop="2dp"
-                            android:layout_marginBottom="12dp" />
+                            android:layout_marginBottom="10dp" />
 
-                        <!-- Bass -->
+                        <!-- Quick EQ Presets -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginBottom="14dp">
+
+                            <TextView
+                                android:id="@+id/eq_comp"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:text="Comp"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/eq_steps"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="6dp"
+                                android:gravity="center"
+                                android:text="Steps"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/eq_voice"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="6dp"
+                                android:gravity="center"
+                                android:text="Voice"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:background="@drawable/bg_btn_dark" />
+
+                            <TextView
+                                android:id="@+id/eq_flat"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:layout_marginStart="6dp"
+                                android:gravity="center"
+                                android:text="Flat"
+                                android:textColor="@color/se_text"
+                                android:textSize="11sp"
+                                android:background="@drawable/bg_btn_dark" />
+                        </LinearLayout>
+
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -527,7 +953,6 @@
                             android:thumbTint="@color/se_cyan"
                             android:layout_marginBottom="12dp" />
 
-                        <!-- Voice Mid -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -561,7 +986,6 @@
                             android:thumbTint="@color/se_cyan"
                             android:layout_marginBottom="12dp" />
 
-                        <!-- Treble / Footsteps -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -597,7 +1021,7 @@
                         <TextView
                             android:id="@+id/btn_reset_eq"
                             android:layout_width="match_parent"
-                            android:layout_height="38dp"
+                            android:layout_height="40dp"
                             android:layout_marginTop="14dp"
                             android:gravity="center"
                             android:text="Reset Equalizer to Flat (0 dB)"
@@ -606,7 +1030,6 @@
                             android:background="@drawable/bg_btn_dark" />
                     </LinearLayout>
 
-                    <!-- Noise Gate Threshold -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -643,7 +1066,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Sounds softer than this level stay muted (higher = stricter)."
+                            android:text="Sounds softer than this level stay muted."
                             android:textColor="@color/se_muted"
                             android:textSize="11sp"
                             android:layout_marginTop="4dp"
@@ -659,7 +1082,6 @@
                             android:thumbTint="@color/se_cyan" />
                     </LinearLayout>
 
-                    <!-- Headset Sound Test -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -679,7 +1101,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Play a short crisp chime to verify your wired or Bluetooth earphones."
+                            android:text="Play a crisp chime to check wired or Bluetooth earphones."
                             android:textColor="@color/se_muted"
                             android:textSize="11sp"
                             android:layout_marginTop="4dp"
@@ -688,7 +1110,7 @@
                         <TextView
                             android:id="@+id/btn_test_tone"
                             android:layout_width="match_parent"
-                            android:layout_height="42dp"
+                            android:layout_height="44dp"
                             android:gravity="center"
                             android:text="PLAY TEST CHIME"
                             android:textColor="@color/se_cyan_dark"
@@ -698,7 +1120,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- TAB 3: FLOATING OVERLAY -->
+                <!-- TAB 4: FLOATING OVERLAY -->
                 <LinearLayout
                     android:id="@+id/tab_overlay"
                     android:layout_width="match_parent"
@@ -735,7 +1157,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Shows your draggable SONIC EDGE emblem above Free Fire, PUBG, BGMI, and CODM with live Mute, Noise Cancel, and Echo Cancel buttons."
+                            android:text="Draggable SONIC EDGE bubble above Free Fire, PUBG, BGMI, and CODM with live MIC, NS, AEC, and Close buttons."
                             android:textColor="@color/se_text"
                             android:textSize="12sp"
                             android:lineSpacingExtra="2dp"
@@ -744,7 +1166,7 @@
                         <TextView
                             android:id="@+id/btn_toggle_overlay"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
+                            android:layout_height="46dp"
                             android:layout_marginTop="14dp"
                             android:gravity="center"
                             android:text="LAUNCH FLOATING OVERLAY"
@@ -756,7 +1178,7 @@
                         <TextView
                             android:id="@+id/btn_reset_overlay_pos"
                             android:layout_width="match_parent"
-                            android:layout_height="38dp"
+                            android:layout_height="40dp"
                             android:layout_marginTop="8dp"
                             android:gravity="center"
                             android:text="Reset Overlay Position"
@@ -849,7 +1271,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- TAB 4: DEVICE & COMPAT -->
+                <!-- TAB 5: DEVICE & PRIVACY -->
                 <LinearLayout
                     android:id="@+id/tab_device"
                     android:layout_width="match_parent"
@@ -905,7 +1327,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="PRIVACY &amp; PERFORMANCE"
+                            android:text="SONIC EDGE v2.1.0 · PRIVACY"
                             android:textColor="@color/se_muted"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -914,7 +1336,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="• 100% offline native Kotlin engine (no browser, no ads)\n• Zero voice recordings saved to disk\n• Zero INTERNET permission required\n• Note: Android blocks third-party apps from rewriting another game's private mic stream directly; use the live DSP engine &amp; overlay alongside your game/voice chat."
+                            android:text="• 100% offline native Kotlin app (no Chrome, no ads)\n• Zero voice recordings saved to disk\n• Zero INTERNET permission required\n• Note: Android blocks third-party apps from rewriting another game's private mic stream directly; use the live DSP engine &amp; floating overlay alongside your game."
                             android:textColor="@color/se_muted"
                             android:textSize="12sp"
                             android:lineSpacingExtra="4dp"
@@ -924,65 +1346,80 @@
             </FrameLayout>
         </ScrollView>
 
-        <!-- Bottom Navigation Bar -->
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#331E293B" />
+            android:background="#401E293B" />
 
+        <!-- Safe-Area 5-Tab Bottom Navigation Bar (padded dynamically for gesture bar) -->
         <LinearLayout
+            android:id="@+id/bottom_nav"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="60dp"
             android:orientation="horizontal"
-            android:background="#EE05080F">
+            android:gravity="center_vertical"
+            android:background="#EC05080F">
+
+            <TextView
+                android:id="@+id/nav_team"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="TEAM"
+                android:textColor="@color/se_cyan"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.05" />
 
             <TextView
                 android:id="@+id/nav_voice"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="VOICE"
-                android:textColor="@color/se_cyan"
-                android:textSize="11sp"
+                android:textColor="@color/se_muted"
+                android:textSize="10sp"
                 android:textStyle="bold"
-                android:letterSpacing="0.06" />
+                android:letterSpacing="0.05" />
 
             <TextView
                 android:id="@+id/nav_audio"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="AUDIO"
                 android:textColor="@color/se_muted"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
-                android:letterSpacing="0.06" />
+                android:letterSpacing="0.05" />
 
             <TextView
                 android:id="@+id/nav_overlay"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="OVERLAY"
                 android:textColor="@color/se_muted"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
-                android:letterSpacing="0.06" />
+                android:letterSpacing="0.05" />
 
             <TextView
                 android:id="@+id/nav_device"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="56dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="DEVICE"
                 android:textColor="@color/se_muted"
-                android:textSize="11sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
-                android:letterSpacing="0.06" />
+                android:letterSpacing="0.05" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

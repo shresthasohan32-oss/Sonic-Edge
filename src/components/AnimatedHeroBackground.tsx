@@ -27,17 +27,17 @@ export function AnimatedHeroBackground({ animated = true }: AnimatedHeroBackgrou
         src="/src/assets/images/anime_hero_backdrop_1797688083945.jpg"
         alt=""
         referrerPolicy="no-referrer"
-        className={`h-full w-full object-cover object-right-top opacity-70 ${
+        className={`h-full w-full object-cover object-[68%_18%] sm:object-right-top opacity-80 ${
           animated ? 'animate-hero-drift' : 'scale-[1.03]'
         }`}
       />
 
-      {/* Directional contrast scrim so UI cards stay crisp while anime hero shines through on right */}
+      {/* Directional contrast scrim so UI cards stay crisp while anime hero shines through */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(95deg, rgba(5,8,15,0.94) 0%, rgba(5,8,15,0.78) 42%, rgba(5,8,15,0.42) 76%, rgba(5,8,15,0.58) 100%)',
+            'linear-gradient(125deg, rgba(5,8,15,0.78) 0%, rgba(5,8,15,0.52) 48%, rgba(5,8,15,0.28) 78%, rgba(5,8,15,0.48) 100%)',
         }}
       />
 
@@ -46,7 +46,7 @@ export function AnimatedHeroBackground({ animated = true }: AnimatedHeroBackgrou
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, rgba(5,8,15,0.55) 0%, rgba(5,8,15,0.08) 38%, rgba(5,8,15,0.72) 100%)',
+            'linear-gradient(180deg, rgba(5,8,15,0.42) 0%, rgba(5,8,15,0.06) 36%, rgba(5,8,15,0.76) 100%)',
         }}
       />
 
