@@ -1,0 +1,6 @@
+{
+  "name": "SONIC EDGE – Gaming Voice Enhancer",
+  "description": "Ultra-lightweight competitive mobile gaming voice enhancer, live Web Audio DSP studio, draggable floating overlay simulator, and native Android Kotlin source bundle.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
