@@ -5,17 +5,19 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Headphones,
+  CheckCircle2,
+  Home,
   Layers,
   Mic,
   Settings,
-  Users,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useSonicAudioEngine } from './audio/useSonicAudioEngine';
 import { useSquadVoiceRoom } from './audio/useSquadVoiceRoom';
 import { AnimatedHeroBackground } from './components/AnimatedHeroBackground';
 import { EarphoneView } from './components/EarphoneView';
 import { FloatingOverlay } from './components/FloatingOverlay';
+import { HomeDashboardView } from './components/HomeDashboardView';
 import { MicrophoneView } from './components/MicrophoneView';
 import { OverlaySettingsView } from './components/OverlaySettingsView';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -34,7 +36,7 @@ import type {
   OverlayConfig,
 } from './types/sonic';
 
-type LightTab = 'voice' | 'audio' | 'overlay' | 'settings';
+type AppTab = 'home' | 'voice' | 'audio' | 'overlay' | 'device';
 
 const STORAGE_KEYS = {
   audio: 'sonic_edge_audio_v1',
@@ -47,7 +49,7 @@ const STORAGE_KEYS = {
 const DEFAULT_OVERLAY: OverlayConfig = {
   enabled: false,
   corner: 'bottom-right',
-  opacity: 0.92,
+  opacity: 0.95,
   size: 'compact',
   autoHide: false,
   locked: false,
@@ -66,7 +68,7 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<LightTab>('voice');
+  const [tab, setTab] = useState<AppTab>('home');
   const [audioSubTab, setAudioSubTab] = useState<'mic' | 'eq'>('mic');
   const [audioConfig, setAudioConfig] = useState<AudioConfig>(() =>
     loadJson<AudioConfig>(STORAGE_KEYS.audio, DEFAULT_AUDIO_CONFIG)
@@ -98,6 +100,7 @@ export default function App() {
       return true;
     }
   });
+  const [manualScene, setManualScene] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     try {
@@ -175,90 +178,131 @@ export default function App() {
     setOverlayConfig((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const handleResetOverlayPos = useCallback(() => {
+    setOverlayConfig((prev) => ({ ...prev, x: null, y: null, corner: 'bottom-right' }));
+  }, []);
+
   const handleToggleMic = useCallback(() => {
     if (engine.isMicActive) engine.stopMic();
     else engine.startMic();
   }, [engine]);
 
-  const navItems: { id: LightTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'voice', label: 'Voice', icon: <Users className="h-4 w-4" /> },
-    { id: 'audio', label: 'Audio', icon: <Headphones className="h-4 w-4" /> },
-    { id: 'overlay', label: 'Overlay', icon: <Layers className="h-4 w-4" /> },
-    { id: 'settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
+  const handleNextScene = useCallback(() => {
+    setManualScene((prev) => (prev === undefined ? 1 : (prev + 1) % 3));
+  }, []);
+
+  const navItems: { id: AppTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'home', label: 'Home', icon: <Home className="h-5 w-5" /> },
+    { id: 'voice', label: 'Voice', icon: <Mic className="h-5 w-5" /> },
+    { id: 'audio', label: 'Audio', icon: <SlidersHorizontal className="h-5 w-5" /> },
+    { id: 'overlay', label: 'Overlay', icon: <Layers className="h-5 w-5" /> },
+    { id: 'device', label: 'Device', icon: <Settings className="h-5 w-5" /> },
   ];
 
   return (
-    <div className="relative min-h-screen bg-[#05080F] text-slate-100 flex flex-col">
-      {/* Grand Animated Anime Gaming Hero Backdrop */}
-      <AnimatedHeroBackground animated={heroAnimated} />
+    <div className="relative min-h-screen bg-[#04060E] text-slate-100 flex flex-col">
+      {/* Cycling Animated Anime Character Backdrop (GIF-style crossfade) */}
+      <AnimatedHeroBackground animated={heroAnimated} sceneIndex={manualScene} />
 
-      {/* Top Bar with Uploaded Emblem Crest */}
-      <header className="sticky top-0 z-30 border-b border-[#1E293B]/80 bg-[#05080F]/82 pt-[env(safe-area-inset-top)] px-3.5 sm:px-6">
-        <div className="h-14 flex items-center justify-between gap-2.5 sm:gap-4">
-        <button
-          type="button"
-          onClick={() => setTab('voice')}
-          className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <img
-            src="/assets/aistudio/Neon_Gaming_Voice_Emblem_7f44cebd.png"
-            alt="SONIC EDGE logo"
-            className="h-8 w-8 rounded-lg object-cover border border-[#00D4FF]/40"
-          />
-          <span className="font-display text-base font-bold tracking-tight text-slate-100">
-            SONIC <span className="text-[#00D4FF]">EDGE</span>
-          </span>
-        </button>
+      {/* Header matching Neon Cyber-Esports Dashboard */}
+      <header className="sticky top-0 z-30 border-b border-[#1E2E4A]/65 bg-[#04060E]/72 pt-[env(safe-area-inset-top)] px-3.5 sm:px-6">
+        <div className="h-16 flex items-center justify-between gap-2.5 sm:gap-4 max-w-4xl mx-auto">
+          <button
+            type="button"
+            onClick={() => setTab('home')}
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer text-left"
+          >
+            <img
+              src="/assets/aistudio/Neon_Gaming_Voice_Emblem_7f44cebd.png"
+              alt="SONIC EDGE logo"
+              className="h-10 w-10 rounded-full object-cover border-2 border-[#00D4FF]/70 shadow-[0_0_16px_rgba(0,212,255,0.45)]"
+            />
+            <div className="leading-tight">
+              <span className="font-display text-lg font-extrabold tracking-wide text-white">
+                SONIC <span className="text-[#00D4FF]">EDGE</span>
+              </span>
+              <p className="flex items-center gap-1 text-[11px] text-slate-300">
+                <span>v2.2 · Native DSP Ready</span>
+                <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+              </p>
+            </div>
+          </button>
 
-        <nav className="hidden sm:flex items-center gap-6" aria-label="Primary navigation">
-          {navItems.map((item) => (
+          <nav className="hidden md:flex items-center gap-5" aria-label="Primary navigation">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 cursor-pointer border-b-2 transition-colors ${
+                  tab === item.id
+                    ? 'border-[#00D4FF] text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:block">
+              <PWAInstallButton compact />
+            </div>
+            {/* Pill-style FX ON Toggle Switch matching screenshot */}
             <button
-              key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
-              className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 cursor-pointer border-b-2 transition-colors ${
-                tab === item.id
-                  ? 'border-[#00D4FF] text-slate-100'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              onClick={() => {
+                setManualScene(undefined);
+                setHeroAnimated((a) => !a);
+              }}
+              aria-label="Toggle animated anime background"
+              className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
+                heroAnimated
+                  ? 'border-[#00D4FF]/65 bg-[#081C33] text-white'
+                  : 'border-[#273654] bg-[#0B1222] text-slate-400'
               }`}
             >
-              {item.label}
+              <span>{heroAnimated ? 'FX ON' : 'FX OFF'}</span>
+              <span
+                className={`h-5 w-5 rounded-full transition-colors ${
+                  heroAnimated
+                    ? 'bg-gradient-to-br from-[#22D3EE] to-[#2563EB] shadow-[0_0_12px_rgba(0,212,255,0.8)]'
+                    : 'bg-slate-600'
+                }`}
+              />
             </button>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setHeroAnimated((a) => !a)}
-            title="Toggle background anime animation"
-            className={`inline-flex items-center rounded-lg border px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-              heroAnimated
-                ? 'border-[#00D4FF]/40 bg-[#00D4FF]/10 text-[#00D4FF]'
-                : 'border-[#1E293B] bg-[#0E141F]/90 text-slate-400'
-            }`}
-          >
-            {heroAnimated ? 'FX' : 'OFF'}
-          </button>
-          <PWAInstallButton compact />
-          <button
-            type="button"
-            onClick={() => handleUpdateOverlay({ enabled: !overlayConfig.enabled })}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-              overlayConfig.enabled
-                ? 'border border-[#00D4FF]/50 bg-[#00D4FF]/10 text-[#00D4FF]'
-                : 'bg-[#00D4FF] text-[#04131A]'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{overlayConfig.enabled ? 'Hide' : 'Overlay'}</span>
-          </button>
-        </div>
+          </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-3.5 py-4 sm:px-6 sm:py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-8">
+      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-3.5 py-4 sm:px-6 sm:py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
+        {tab === 'home' && (
+          <HomeDashboardView
+            audioConfig={audioConfig}
+            activeMode={activeMode}
+            capabilities={engine.capabilities}
+            overlayConfig={overlayConfig}
+            isMicActive={engine.isMicActive}
+            levelDb={engine.levelDb}
+            roomCode={squad.roomCode}
+            displayName={squad.displayName}
+            squadStatus={squad.status}
+            peerCount={squad.peers.length}
+            onChangeName={squad.setDisplayName}
+            onCreateRoom={squad.createRoom}
+            onJoinRoom={squad.joinRoom}
+            onToggleMic={handleToggleMic}
+            onToggleOverlay={() => handleUpdateOverlay({ enabled: !overlayConfig.enabled })}
+            onResetOverlayPos={handleResetOverlayPos}
+            onUpdateOverlay={handleUpdateOverlay}
+            onSelectMode={handleSelectMode}
+            onOpenTab={setTab}
+            onNextBgScene={handleNextScene}
+          />
+        )}
+
         {tab === 'voice' && (
           <SquadVoiceView
             status={squad.status}
@@ -292,29 +336,29 @@ export default function App() {
 
         {tab === 'audio' && (
           <div className="space-y-4">
-            <div className="inline-flex items-center gap-1 rounded-lg bg-[#0E141F] border border-[#1E293B] p-1">
+            <div className="inline-flex items-center gap-1 rounded-xl bg-[#070B18]/90 border border-[#1E3A5F] p-1">
               <button
                 type="button"
                 onClick={() => setAudioSubTab('mic')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer ${
                   audioSubTab === 'mic'
-                    ? 'bg-[#00D4FF] text-[#04131A]'
+                    ? 'bg-gradient-to-r from-[#22D3EE] to-[#3B82F6] text-[#030B14]'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Mic className="h-3.5 w-3.5" />
-                Mic Test & Filters
+                Mic Test &amp; Filters
               </button>
               <button
                 type="button"
                 onClick={() => setAudioSubTab('eq')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-medium cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold cursor-pointer ${
                   audioSubTab === 'eq'
-                    ? 'bg-[#00D4FF] text-[#04131A]'
+                    ? 'bg-gradient-to-r from-[#22D3EE] to-[#3B82F6] text-[#030B14]'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Headphones className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5" />
                 Earphone EQ
               </button>
             </div>
@@ -356,7 +400,7 @@ export default function App() {
           />
         )}
 
-        {tab === 'settings' && (
+        {tab === 'device' && (
           <SettingsView
             language={language}
             onChangeLanguage={setLanguage}
@@ -376,28 +420,30 @@ export default function App() {
         )}
       </main>
 
-      {/* Lightweight 4-Tab Mobile Bottom Bar with Safe-Area Inset */}
+      {/* Safe-Area 5-Tab Bottom Navigation Bar matching screenshot */}
       <nav
         aria-label="Mobile navigation"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1E293B]/90 bg-[#0A0F18]/95 pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#1E3A5F]/80 bg-[#050814]/96 pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-4 h-[60px]">
-        {navItems.map((item) => {
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer active:scale-95 transition-transform ${
-                active ? 'text-[#00D4FF]' : 'text-slate-400'
-              }`}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+        <div className="grid grid-cols-5 h-[66px]">
+          {navItems.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer active:scale-95 transition-transform ${
+                  active ? 'text-[#00D4FF]' : 'text-slate-400'
+                }`}
+              >
+                <span className={active ? 'drop-shadow-[0_0_8px_rgba(0,212,255,0.8)]' : ''}>
+                  {item.icon}
+                </span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
 
