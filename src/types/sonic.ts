@@ -43,6 +43,10 @@ export type OverlaySize = 'mini' | 'compact' | 'standard';
 
 export type AppLanguage = 'en' | 'hi' | 'ne' | 'es';
 
+export type VoiceChangerId = 'normal' | 'deep' | 'sharp' | 'radio';
+
+export type SpatialChannel = 'left' | 'center' | 'right';
+
 export interface EqBands {
   bass: number; // -12 to +12 dB
   mid: number; // -12 to +12 dB
@@ -58,6 +62,14 @@ export interface AudioConfig {
   voiceClarity: number; // 0 to 100
   tournamentVoice: boolean;
   monitorLoopback: boolean;
+  micBoostDb: number; // 0 to +18 dB
+  limiterEnabled: boolean; // -1 dBFS safety ceiling
+  highPassHz: number; // 40 to 250 Hz rumble cut
+  gateThresholdDb: number; // -60 to -20 dBFS
+  voiceChanger: VoiceChangerId;
+  footstepClarity: number; // 0 to 100
+  headphoneBalance: number; // -1 (L) to +1 (R)
+  stereoWidth: number; // 0 to 150%
   eqPreset: EqPresetId;
   eq: EqBands;
   outputGainDb: number; // -6 to +3 dB (capped safely to avoid distortion)

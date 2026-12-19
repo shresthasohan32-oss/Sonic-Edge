@@ -29,12 +29,13 @@ class SonicAudioService : Service() {
 
     private val stateListener: (SonicConfig) -> Unit = { cfg ->
         if (cfg.running) {
-            val key = "${cfg.nsEnabled}|${cfg.aecEnabled}|${cfg.agcEnabled}|${cfg.bassDb}|${cfg.midDb}|${cfg.trebleDb}|${cfg.clarityPct}"
+            val key = "${cfg.nsEnabled}|${cfg.aecEnabled}|${cfg.agcEnabled}|${cfg.bassDb}|${cfg.midDb}|${cfg.trebleDb}|${cfg.clarityPct}|${cfg.footstepClarityPct}"
             if (key != lastAppliedKey) {
                 lastAppliedKey = key
                 engine.applyLiveEffects()
                 val clarityBoost = ((cfg.clarityPct - 50) / 15).coerceIn(-2, 3)
-                engine.applyEqualizer(cfg.bassDb, cfg.midDb, (cfg.trebleDb + clarityBoost).coerceIn(-12, 12))
+                val stepBoost = ((cfg.footstepClarityPct * 4) / 100).coerceIn(0, 4)
+                engine.applyEqualizer(cfg.bassDb, cfg.midDb, (cfg.trebleDb + clarityBoost + stepBoost).coerceIn(-12, 12))
             }
         } else {
             lastAppliedKey = ""
@@ -61,7 +62,8 @@ class SonicAudioService : Service() {
                 engine.applyLiveEffects()
                 val cfg = SonicState.current
                 val clarityBoost = ((cfg.clarityPct - 50) / 15).coerceIn(-2, 3)
-                engine.applyEqualizer(cfg.bassDb, cfg.midDb, (cfg.trebleDb + clarityBoost).coerceIn(-12, 12))
+                val stepBoost = ((cfg.footstepClarityPct * 4) / 100).coerceIn(0, 4)
+                engine.applyEqualizer(cfg.bassDb, cfg.midDb, (cfg.trebleDb + clarityBoost + stepBoost).coerceIn(-12, 12))
             }
             ACTION_TEST_TONE -> {
                 engine.playTestChime()

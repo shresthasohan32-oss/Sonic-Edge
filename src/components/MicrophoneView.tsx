@@ -1,4 +1,5 @@
 import { AlertTriangle, Mic, MicOff, Shield, Volume2 } from 'lucide-react';
+import { VOICE_CHANGER_PRESETS } from '../data/presets';
 import type {
   AppliedTrackSettings,
   AudioCapabilities,
@@ -18,6 +19,7 @@ interface MicrophoneViewProps {
   peakDb: number;
   isClipping: boolean;
   gateAttenuating: boolean;
+  limiterReductionDb?: number;
   analyserRef: React.RefObject<AnalyserNode | null>;
   onUpdateConfig: (patch: Partial<AudioConfig>, setCustom?: boolean) => void;
   onToggleMic: () => void;
@@ -42,6 +44,7 @@ export function MicrophoneView({
   peakDb,
   isClipping,
   gateAttenuating,
+  limiterReductionDb = 0,
   analyserRef,
   onUpdateConfig,
   onToggleMic,
@@ -368,6 +371,142 @@ export function MicrophoneView({
           </p>
         </section>
       </div>
+
+      {/* Pro Gaming Voice Enhancements (Boost, Limiter, Rumble Cut, Gate, Voice Changer) */}
+      <section className="rounded-xl border border-[#2563EB]/45 bg-[#0B1226]/92 p-5 md:p-6 space-y-5">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-base font-semibold text-slate-100">
+              Pro Voice Enhancement Suite
+            </h3>
+            <p className="text-xs text-slate-400">
+              Real-time pre-gain boost, anti-clipping limiter, bass rumble filter, gate sensitivity, and voice coloration.
+            </p>
+          </div>
+          {isMicActive && limiterReductionDb > 0.2 && (
+            <span className="font-mono text-xs tabular-nums text-amber-300">
+              Limiter GR: -{limiterReductionDb.toFixed(1)} dB
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {/* Mic Boost + Safety Limiter */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-200">Mic Boost (Pre-Gain)</span>
+              <span className="font-mono tabular-nums text-[#00D4FF]">
+                +{config.micBoostDb ?? 0} dB
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={18}
+              step={1}
+              value={config.micBoostDb ?? 0}
+              onChange={(e) => onUpdateConfig({ micBoostDb: Number(e.target.value) }, true)}
+              className="sonic-slider w-full"
+              aria-label="Microphone boost gain"
+            />
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <div>
+                <p className="text-xs font-medium text-slate-200">Safety Peak Limiter (-1.5 dBFS)</p>
+                <p className="text-[11px] text-slate-400">Stops loud callouts from distorting teammates’ ears.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateConfig({ limiterEnabled: !(config.limiterEnabled ?? true) }, true)
+                }
+                className={`min-h-[40px] rounded-lg border px-3.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                  (config.limiterEnabled ?? true)
+                    ? 'border-[#00D4FF] bg-[#00D4FF]/15 text-[#00D4FF]'
+                    : 'border-[#1E293B] bg-[#141D2D] text-slate-300'
+                }`}
+              >
+                {(config.limiterEnabled ?? true) ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          </div>
+
+          {/* Bass Rumble Cut + Custom Voice Gate Threshold */}
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-200">Bass Rumble Cut (High-Pass)</span>
+                <span className="font-mono tabular-nums text-[#00D4FF]">
+                  {config.highPassHz ?? 110} Hz
+                </span>
+              </div>
+              <input
+                type="range"
+                min={40}
+                max={250}
+                step={5}
+                value={config.highPassHz ?? 110}
+                onChange={(e) => onUpdateConfig({ highPassHz: Number(e.target.value) }, true)}
+                className="sonic-slider w-full"
+                aria-label="Bass rumble high-pass cutoff"
+              />
+              <p className="text-[11px] text-slate-500">
+                Removes AC hum, fan rumble, and desk thumps below the selected frequency.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-200">Voice Gate Threshold</span>
+                <span className="font-mono tabular-nums text-[#00D4FF]">
+                  {config.gateThresholdDb ?? -42} dBFS
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-60}
+                max={-20}
+                step={1}
+                value={config.gateThresholdDb ?? -42}
+                onChange={(e) => onUpdateConfig({ gateThresholdDb: Number(e.target.value) }, true)}
+                className="sonic-slider w-full"
+                aria-label="Voice gate threshold"
+              />
+              <p className="text-[11px] text-slate-500">
+                Audio quieter than this threshold is automatically muted between callouts.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Voice Changer Presets */}
+        <div className="border-t border-[#1E2E4A] pt-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-200">Voice Changer Presets</span>
+            <span className="text-[11px] text-slate-400">
+              {VOICE_CHANGER_PRESETS.find((v) => v.id === (config.voiceChanger ?? 'normal'))?.hint}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {VOICE_CHANGER_PRESETS.map((preset) => {
+              const active = (config.voiceChanger ?? 'normal') === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onUpdateConfig({ voiceChanger: preset.id }, true)}
+                  className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                    active
+                      ? 'border-[#00D4FF] bg-gradient-to-r from-[#22D3EE]/20 to-[#8B5CF6]/20 text-white'
+                      : 'border-[#1E2E4A] bg-[#070B18] text-slate-300 hover:border-slate-500'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -83,6 +83,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modeVoice: TextView
     private lateinit var tvHomeCode: TextView
     private lateinit var tvHomeCallsign: TextView
+    private lateinit var etHomeJoinCode: EditText
+    private lateinit var tvHomeRecentCodes: TextView
 
     // Voice & Squad tab
     private lateinit var tvStatus: TextView
@@ -98,6 +100,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swAgc: Switch
     private lateinit var sbClarity: SeekBar
     private lateinit var tvClarityVal: TextView
+    private lateinit var sbBoost: SeekBar
+    private lateinit var tvBoostVal: TextView
+    private lateinit var swLimiter: Switch
+    private lateinit var swMonitor: Switch
+    private lateinit var sbHp: SeekBar
+    private lateinit var tvHpVal: TextView
     private lateinit var etCallsign: EditText
     private lateinit var etMemberName: EditText
     private lateinit var tvRosterCount: TextView
@@ -108,10 +116,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sbMid: SeekBar
     private lateinit var sbTreble: SeekBar
     private lateinit var sbGate: SeekBar
+    private lateinit var sbFootstep: SeekBar
+    private lateinit var sbBalance: SeekBar
+    private lateinit var sbWidth: SeekBar
     private lateinit var tvBassVal: TextView
     private lateinit var tvMidVal: TextView
     private lateinit var tvTrebleVal: TextView
     private lateinit var tvGateVal: TextView
+    private lateinit var tvFootstepVal: TextView
+    private lateinit var tvBalanceVal: TextView
+    private lateinit var tvWidthVal: TextView
 
     // Overlay tab
     private lateinit var tvOverlayPerm: TextView
@@ -125,6 +139,15 @@ class MainActivity : AppCompatActivity() {
             "Rusher" to findViewById<TextView>(R.id.role_rusher),
             "Sniper" to findViewById<TextView>(R.id.role_sniper),
             "Support" to findViewById<TextView>(R.id.role_support)
+        )
+    }
+
+    private val voiceFxViews by lazy {
+        mapOf(
+            "normal" to findViewById<TextView>(R.id.vfx_normal),
+            "deep" to findViewById<TextView>(R.id.vfx_deep),
+            "sharp" to findViewById<TextView>(R.id.vfx_sharp),
+            "radio" to findViewById<TextView>(R.id.vfx_radio)
         )
     }
 
@@ -203,6 +226,8 @@ class MainActivity : AppCompatActivity() {
         modeVoice = findViewById(R.id.mode_voice)
         tvHomeCode = findViewById(R.id.tv_home_code)
         tvHomeCallsign = findViewById(R.id.tv_home_callsign)
+        etHomeJoinCode = findViewById(R.id.et_home_join_code)
+        tvHomeRecentCodes = findViewById(R.id.tv_home_recent_codes)
 
         tvStatus = findViewById(R.id.tv_status)
         tvLevel = findViewById(R.id.tv_level)
@@ -217,6 +242,12 @@ class MainActivity : AppCompatActivity() {
         swAgc = findViewById(R.id.sw_agc)
         sbClarity = findViewById(R.id.sb_clarity)
         tvClarityVal = findViewById(R.id.tv_clarity_val)
+        sbBoost = findViewById(R.id.sb_boost)
+        tvBoostVal = findViewById(R.id.tv_boost_val)
+        swLimiter = findViewById(R.id.sw_limiter)
+        swMonitor = findViewById(R.id.sw_monitor)
+        sbHp = findViewById(R.id.sb_hp)
+        tvHpVal = findViewById(R.id.tv_hp_val)
         etCallsign = findViewById(R.id.et_callsign)
         etMemberName = findViewById(R.id.et_member_name)
         tvRosterCount = findViewById(R.id.tv_roster_count)
@@ -226,10 +257,16 @@ class MainActivity : AppCompatActivity() {
         sbMid = findViewById(R.id.sb_mid)
         sbTreble = findViewById(R.id.sb_treble)
         sbGate = findViewById(R.id.sb_gate)
+        sbFootstep = findViewById(R.id.sb_footstep)
+        sbBalance = findViewById(R.id.sb_balance)
+        sbWidth = findViewById(R.id.sb_width)
         tvBassVal = findViewById(R.id.tv_bass_val)
         tvMidVal = findViewById(R.id.tv_mid_val)
         tvTrebleVal = findViewById(R.id.tv_treble_val)
         tvGateVal = findViewById(R.id.tv_gate_val)
+        tvFootstepVal = findViewById(R.id.tv_footstep_val)
+        tvBalanceVal = findViewById(R.id.tv_balance_val)
+        tvWidthVal = findViewById(R.id.tv_width_val)
 
         tvOverlayPerm = findViewById(R.id.tv_overlay_perm)
         btnToggleOverlay = findViewById(R.id.btn_toggle_overlay)
@@ -378,6 +415,20 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Copied $code", Toast.LENGTH_SHORT).show()
         }
 
+        findViewById<View>(R.id.btn_home_join_code).setOnClickListener {
+            val raw = etHomeJoinCode.text.toString().uppercase().replace(Regex("[^A-Z0-9]"), "").take(8)
+            if (raw.length < 4) {
+                Toast.makeText(this, "Enter at least 4 letters or numbers", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            SonicState.update(this, persist = true) { cfg ->
+                val updated = (listOf(raw) + cfg.recentCodes.filter { it != raw }).take(5)
+                cfg.copy(teamCode = raw, recentCodes = updated)
+            }
+            etHomeJoinCode.setText("")
+            Toast.makeText(this, "Synced to Squad Code: $raw", Toast.LENGTH_SHORT).show()
+        }
+
         val shareAction = View.OnClickListener {
             val cfg = SonicState.current
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -407,6 +458,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        voiceFxViews.forEach { (fxId, view) ->
+            view.setOnClickListener {
+                SonicState.update(this, persist = true) { it.copy(voiceChanger = fxId) }
+            }
+        }
+
         findViewById<View>(R.id.btn_add_member).setOnClickListener {
             val name = etMemberName.text.toString().trim().take(20)
             if (name.isBlank()) return@setOnClickListener
@@ -428,6 +485,17 @@ class MainActivity : AppCompatActivity() {
         swAgc.setOnCheckedChangeListener { _, checked ->
             if (!suppressControls) SonicState.update(this, persist = true) { it.copy(agcEnabled = checked) }
         }
+        swLimiter.setOnCheckedChangeListener { _, checked ->
+            if (!suppressControls) SonicState.update(this, persist = true) { it.copy(limiterEnabled = checked) }
+        }
+        swMonitor.setOnCheckedChangeListener { _, checked ->
+            if (!suppressControls) {
+                SonicState.update { it.copy(monitorEnabled = checked) }
+                if (checked) {
+                    Toast.makeText(this, "Use wired headphones to prevent echo!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         sbClarity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser || suppressControls) return
@@ -436,13 +504,29 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
+        sbBoost.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || suppressControls) return
+                SonicState.update(this@MainActivity, persist = true) { it.copy(micBoostDb = progress) }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        sbHp.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || suppressControls) return
+                SonicState.update(this@MainActivity, persist = true) { it.copy(highPassHz = 40 + progress) }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
 
         // EQ quick buttons & sliders
         findViewById<View>(R.id.eq_comp).setOnClickListener { SonicState.update(this, persist = true) { it.copy(bassDb = -2, midDb = 3, trebleDb = 4, presetId = "tournament") } }
-        findViewById<View>(R.id.eq_steps).setOnClickListener { SonicState.update(this, persist = true) { it.copy(bassDb = -4, midDb = 1, trebleDb = 6, presetId = "custom") } }
+        findViewById<View>(R.id.eq_steps).setOnClickListener { SonicState.update(this, persist = true) { it.copy(bassDb = -4, midDb = 1, trebleDb = 6, footstepClarityPct = 90, presetId = "custom") } }
         findViewById<View>(R.id.eq_voice).setOnClickListener { SonicState.update(this, persist = true) { it.copy(bassDb = -4, midDb = 5, trebleDb = 2, presetId = "voice") } }
-        findViewById<View>(R.id.eq_flat).setOnClickListener { SonicState.update(this, persist = true) { it.copy(bassDb = 0, midDb = 0, trebleDb = 0, presetId = "balanced") } }
-        findViewById<View>(R.id.btn_reset_eq).setOnClickListener { SonicState.update(this, persist = true) { it.copy(bassDb = 0, midDb = 0, trebleDb = 0, presetId = "balanced") } }
+        findViewById<View>(R.id.eq_flat).setOnClickListener { SonicState.update(this, persist = true) { it.copy(bassDb = 0, midDb = 0, trebleDb = 0, balancePct = 0, stereoWidthPct = 100, presetId = "balanced") } }
+        findViewById<View>(R.id.btn_reset_eq).setOnClickListener { SonicState.update(this, persist = true) { it.copy(bassDb = 0, midDb = 0, trebleDb = 0, balancePct = 0, stereoWidthPct = 100, presetId = "balanced") } }
 
         val eqListener = object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -472,8 +556,38 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
+        sbFootstep.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || suppressControls) return
+                SonicState.update(this@MainActivity, persist = true) { it.copy(footstepClarityPct = progress) }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        sbBalance.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || suppressControls) return
+                SonicState.update(this@MainActivity, persist = true) { it.copy(balancePct = progress - 100) }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        sbWidth.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || suppressControls) return
+                SonicState.update(this@MainActivity, persist = true) { it.copy(stereoWidthPct = progress) }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
 
-        findViewById<View>(R.id.btn_test_tone).setOnClickListener { probeEngine.playTestChime() }
+        findViewById<View>(R.id.btn_test_left).setOnClickListener { probeEngine.playDirectionalChime("left") }
+        findViewById<View>(R.id.btn_test_center).setOnClickListener { probeEngine.playDirectionalChime("center") }
+        findViewById<View>(R.id.btn_test_right).setOnClickListener { probeEngine.playDirectionalChime("right") }
+        findViewById<View>(R.id.btn_dev_test_left).setOnClickListener { probeEngine.playDirectionalChime("left") }
+        findViewById<View>(R.id.btn_dev_test_center).setOnClickListener { probeEngine.playDirectionalChime("center") }
+        findViewById<View>(R.id.btn_dev_test_right).setOnClickListener { probeEngine.playDirectionalChime("right") }
+        findViewById<View>(R.id.btn_test_tone).setOnClickListener { probeEngine.playDirectionalChime("center") }
     }
 
     private fun cycleBackgroundScene() {
@@ -594,21 +708,28 @@ class MainActivity : AppCompatActivity() {
 
             tvHomeCode.text = cfg.teamCode
             tvHomeCallsign.text = "Callsign: ${cfg.callsign} ✎"
+            if (cfg.recentCodes.isNotEmpty()) {
+                tvHomeRecentCodes.visibility = View.VISIBLE
+                tvHomeRecentCodes.text = "Recent codes: ${cfg.recentCodes.joinToString(" · ")}"
+            } else {
+                tvHomeRecentCodes.visibility = View.GONE
+            }
             renderRoster(cfg)
 
             val effectiveMuted = cfg.muted || (cfg.pttEnabled && !cfg.pttHeld)
             tvHeaderStatus.text = when {
                 cfg.lastError != null -> "Error · Tap Mic"
-                cfg.running && effectiveMuted -> if (cfg.pttEnabled) "v2.2 · Push-to-Talk" else "v2.2 · MUTED"
-                cfg.running -> "v2.2 · Mic Live ✓"
-                else -> "v2.2 · Native DSP Ready ✓"
+                cfg.running && effectiveMuted -> if (cfg.pttEnabled) "v2.3 · Push-to-Talk" else "v2.3 · MUTED"
+                cfg.running && cfg.limiterActive -> "v2.3 · Limiter Active"
+                cfg.running -> "v2.3 · Mic Live ✓"
+                else -> "v2.3 · Native DSP Ready ✓"
             }
 
             // Home mic card
             tvHomeMicStatus.text = when {
                 cfg.lastError != null -> cfg.lastError
                 cfg.running && cfg.muted -> "Mic Muted"
-                cfg.running -> "Mic Live · AEC/NS/EQ On"
+                cfg.running -> "Mic Live · AEC/NS/EQ/Lim On"
                 else -> "Mic Standby · Ready"
             }
             tvHomeDb.text = "${"%.1f".format(cfg.levelDb)} dB"
@@ -631,7 +752,7 @@ class MainActivity : AppCompatActivity() {
             tvStatus.text = if (cfg.running) (if (effectiveMuted) "Muted / PTT Closed" else "Voice Engine Active") else "Mic Standby · Ready"
             tvLevel.text = "Input: ${"%.1f".format(cfg.levelDb)} dBFS"
             pbLevel.progress = (cfg.levelDb + 60.0).toInt().coerceIn(0, 60)
-            tvSpeakingBadge.text = if (cfg.muted) "MUTED" else if (cfg.speaking) "LIVE" else "IDLE"
+            tvSpeakingBadge.text = if (cfg.muted) "MUTED" else if (cfg.limiterActive) "LIM" else if (cfg.speaking) "LIVE" else "IDLE"
             btnToggleMic.text = if (cfg.running) "STOP MIC ENGINE" else "START MIC ENGINE"
             btnQuickMute.text = if (cfg.muted) "UNMUTE" else "MUTE"
             btnPttMode.text = if (cfg.pttEnabled) "PTT MODE ON" else "OPEN MIC"
@@ -642,15 +763,38 @@ class MainActivity : AppCompatActivity() {
             swAgc.isChecked = cfg.agcEnabled
             sbClarity.progress = cfg.clarityPct.coerceIn(0, 100)
             tvClarityVal.text = "${cfg.clarityPct}%"
+            sbBoost.progress = cfg.micBoostDb.coerceIn(0, 18)
+            tvBoostVal.text = "+${cfg.micBoostDb} dB"
+            swLimiter.isChecked = cfg.limiterEnabled
+            swMonitor.isChecked = cfg.monitorEnabled
+            sbHp.progress = (cfg.highPassHz - 40).coerceIn(0, 210)
+            tvHpVal.text = "${cfg.highPassHz} Hz"
+
+            voiceFxViews.forEach { (fxId, view) ->
+                val active = fxId == cfg.voiceChanger
+                view.setBackgroundResource(if (active) R.drawable.bg_btn_cyan else R.drawable.bg_tile)
+                view.setTextColor(ContextCompat.getColor(this, if (active) R.color.se_cyan_dark else R.color.se_text))
+            }
 
             sbBass.progress = (cfg.bassDb + 12).coerceIn(0, 24)
             sbMid.progress = (cfg.midDb + 12).coerceIn(0, 24)
             sbTreble.progress = (cfg.trebleDb + 12).coerceIn(0, 24)
             sbGate.progress = (cfg.gateThresholdDb + 60).coerceIn(0, 40)
+            sbFootstep.progress = cfg.footstepClarityPct.coerceIn(0, 100)
+            sbBalance.progress = (cfg.balancePct + 100).coerceIn(0, 200)
+            sbWidth.progress = cfg.stereoWidthPct.coerceIn(0, 150)
+
             tvBassVal.text = if (cfg.bassDb > 0) "+${cfg.bassDb} dB" else "${cfg.bassDb} dB"
             tvMidVal.text = if (cfg.midDb > 0) "+${cfg.midDb} dB" else "${cfg.midDb} dB"
             tvTrebleVal.text = if (cfg.trebleDb > 0) "+${cfg.trebleDb} dB" else "${cfg.trebleDb} dB"
             tvGateVal.text = "${cfg.gateThresholdDb} dB"
+            tvFootstepVal.text = "${cfg.footstepClarityPct}%"
+            tvBalanceVal.text = when {
+                cfg.balancePct == 0 -> "Center"
+                cfg.balancePct < 0 -> "L ${-cfg.balancePct}%"
+                else -> "R ${cfg.balancePct}%"
+            }
+            tvWidthVal.text = "${cfg.stereoWidthPct}%"
 
             btnToggleOverlay.text = if (cfg.overlayActive) "HIDE FLOATING OVERLAY" else "LAUNCH FLOATING OVERLAY"
         } finally {
@@ -669,18 +813,35 @@ class MainActivity : AppCompatActivity() {
         val caps = probeEngine.checkCapabilities()
         val deviceText = "${report.manufacturer} ${report.model}".trim()
         findViewById<TextView>(R.id.tv_home_device).text = deviceText
-        findViewById<TextView>(R.id.tv_home_android).text = "Android ${report.androidVersion}"
-        findViewById<TextView>(R.id.tv_device_info).text = "$deviceText · Android ${report.androidVersion}"
+        findViewById<TextView>(R.id.tv_home_android).text = "Android ${report.androidVersion} · ${report.refreshRateHz} Hz"
+        findViewById<TextView>(R.id.tv_device_info).text = "$deviceText · Android ${report.androidVersion} (API ${report.sdkInt})"
         findViewById<TextView>(R.id.tv_compat).text = buildString {
+            appendLine("Brand / Device: ${report.brand} (${report.device})")
+            appendLine("SoC / Hardware: ${report.socModel} · ${report.board}")
+            appendLine("CPU ABIs: ${report.abis}")
+            appendLine("RAM: ${report.availRamMb} MB free / ${report.totalRamMb} MB total")
+            appendLine("Build ID: ${report.buildId}")
+            appendLine("Security Patch: ${report.securityPatch}")
+            appendLine("Display: ${report.displayResolution} · ${report.displayDpi} DPI · ${report.refreshRateHz} Hz")
+            appendLine()
+            appendLine("Native Sample Rate: ${report.sampleRateHz} Hz")
+            appendLine("Buffer: ${report.framesPerBuffer} frames (~${"%.1f".format(report.estBufferLatencyMs)} ms)")
             appendLine("Echo Canceler (AEC): ${if (caps.echoCancelerAvailable) "Supported ✓" else "Unavailable"}")
             appendLine("Noise Suppressor (NS): ${if (caps.noiseSuppressorAvailable) "Supported ✓" else "Unavailable"}")
             appendLine("Auto Gain Control (AGC): ${if (caps.autoGainControlAvailable) "Supported ✓" else "Unavailable"}")
-            appendLine("Hardware Equalizer: ${if (caps.equalizerAvailable) "Supported ✓" else "Unavailable"}")
+            appendLine("Hardware EQ: ${if (caps.equalizerAvailable) "${caps.eqBandCount} bands (${caps.eqRangeDb})" else "Unavailable"}")
             appendLine("Outputs: ${report.connectedOutputs.joinToString(", ").ifBlank { "Default" }}")
             appendLine()
-            append(report.oemGuidance)
+            append("Tip for this device: ${report.oemGuidance}")
         }
-        findViewById<TextView>(R.id.tv_eq_status).text = if (caps.equalizerAvailable) "Hardware Equalizer supported ✓" else "System EQ unavailable on this device"
+        findViewById<TextView>(R.id.tv_all_variants).text = report.allVariantTips.joinToString("\n\n") { (oem, tip) ->
+            "• $oem\n  $tip"
+        }
+        findViewById<TextView>(R.id.tv_eq_status).text = if (caps.equalizerAvailable) {
+            "Hardware EQ: ${caps.eqBandCount} bands (${caps.eqRangeDb})"
+        } else {
+            "System EQ unavailable on this device"
+        }
     }
 
     override fun onDestroy() {

@@ -16,10 +16,56 @@ export const DEFAULT_AUDIO_CONFIG: AudioConfig = {
   voiceClarity: 75,
   tournamentVoice: true,
   monitorLoopback: false,
+  micBoostDb: 0,
+  limiterEnabled: true,
+  highPassHz: 110,
+  gateThresholdDb: -42,
+  voiceChanger: 'normal',
+  footstepClarity: 65,
+  headphoneBalance: 0,
+  stereoWidth: 100,
   eqPreset: 'gaming',
   eq: { bass: -1, mid: 3, treble: 4 },
   outputGainDb: 0,
 };
+
+export const VOICE_CHANGER_PRESETS = [
+  { id: 'normal' as const, label: 'Normal', hint: 'Clean natural callout voice' },
+  { id: 'deep' as const, label: 'Deep', hint: 'Warm low-chest vocal weight' },
+  { id: 'sharp' as const, label: 'Sharp', hint: 'Bright cut-through esports tone' },
+  { id: 'radio' as const, label: 'Radio', hint: 'Tight tactical comms bandpass' },
+];
+
+export const AUDIO_ROUTE_COMPARISON = [
+  {
+    route: 'Wired 3.5mm',
+    latency: 'Lowest (10–25 ms)',
+    stereo: 'True stereo',
+    micQuality: 'Consistent',
+    verdict: 'Best for ranked',
+  },
+  {
+    route: 'USB-C DAC',
+    latency: 'Very low (15–35 ms)',
+    stereo: 'High clarity',
+    micQuality: 'Clean digital',
+    verdict: 'Tournament pick',
+  },
+  {
+    route: 'Bluetooth Earbuds',
+    latency: 'Higher (120–260 ms)',
+    stereo: 'Drops in SCO mic mode',
+    micQuality: 'Compressed',
+    verdict: 'Enable Gaming Mode',
+  },
+  {
+    route: 'Built-in Speaker',
+    latency: 'Low (20–45 ms)',
+    stereo: 'Narrow stage',
+    micQuality: 'Echo prone (use AEC)',
+    verdict: 'Use headphones',
+  },
+];
 
 export const EQ_PRESETS: EqPresetDef[] = [
   {
@@ -156,33 +202,33 @@ export const GAMING_MODES: GamingModePreset[] = [
 export const OEM_COMPAT_MATRIX: OemCompatRow[] = [
   {
     brand: 'Infinix',
-    deviceFocus: 'Infinix GT 20 Pro (XOS / Dimensity 8200 Ultimate)',
-    androidVersions: 'Android 14 / 15',
+    deviceFocus: 'GT / Note / Zero / Hot (XOS)',
+    androidVersions: 'Android 12 – 16',
     aec: 'hardware',
     ns: 'varies',
     eq: 'supported',
     overlayNotes:
-      'Allow Display Over Other Apps and exclude from XOS Game Mode battery killer so the overlay stays responsive.',
+      'Allow Display Over Other Apps, enable Autostart, and lock SONIC EDGE out of XOS Game Mode auto-clean.',
   },
   {
-    brand: 'Xiaomi / POCO',
+    brand: 'Xiaomi / Redmi / POCO',
     deviceFocus: 'HyperOS / MIUI gaming series',
     androidVersions: 'Android 12 – 15',
     aec: 'hardware',
     ns: 'varies',
     eq: 'supported',
     overlayNotes:
-      'MIUI/HyperOS enforces an extra "Display pop-up windows while running in background" toggle alongside overlay permission.',
+      'Enable both Display Over Other Apps and "Display pop-up windows while running in background" plus No Restrictions battery.',
   },
   {
     brand: 'Samsung',
-    deviceFocus: 'One UI Galaxy S / A / M series',
+    deviceFocus: 'One UI Galaxy S / A / M / FE',
     androidVersions: 'Android 12 – 15',
     aec: 'hardware',
     ns: 'hardware',
     eq: 'supported',
     overlayNotes:
-      'Reliable AudioEffect session descriptors; keep Game Booster priority mode from force-stopping foreground audio service.',
+      'Strong AudioEffect support. Exclude from Sleeping Apps and keep Game Booster power saving from pausing the mic service.',
   },
   {
     brand: 'Realme / OPPO',
@@ -192,7 +238,57 @@ export const OEM_COMPAT_MATRIX: OemCompatRow[] = [
     ns: 'varies',
     eq: 'supported',
     overlayNotes:
-      'Some MediaTek builds skip dedicated hardware NS; fallback gracefully to software gate and show live descriptor status.',
+      'Some MediaTek variants skip hardware NS; keep software noise gate enabled and allow background activity in Battery settings.',
+  },
+  {
+    brand: 'Vivo / iQOO',
+    deviceFocus: 'Funtouch OS / OriginOS',
+    androidVersions: 'Android 12 – 15',
+    aec: 'hardware',
+    ns: 'varies',
+    eq: 'supported',
+    overlayNotes:
+      'Turn on High Background Power Usage & Floating Window permission so Ultra Game Mode does not dismiss the bubble.',
+  },
+  {
+    brand: 'OnePlus',
+    deviceFocus: 'OxygenOS (10/11/12/13/Nord)',
+    androidVersions: 'Android 12 – 15',
+    aec: 'hardware',
+    ns: 'hardware',
+    eq: 'supported',
+    overlayNotes:
+      'Set Battery Optimization to Don’t Optimize and disable Dolby Atmos conflict when tuning Footstep Clarity.',
+  },
+  {
+    brand: 'Google Pixel',
+    deviceFocus: 'Pixel 6 / 7 / 8 / 9 (Stock Android)',
+    androidVersions: 'Android 13 – 16',
+    aec: 'hardware',
+    ns: 'hardware',
+    eq: 'supported',
+    overlayNotes:
+      'Cleanest VOICE_COMMUNICATION routing and accurate AEC/NS descriptors; set App Battery Usage to Unrestricted.',
+  },
+  {
+    brand: 'Motorola',
+    deviceFocus: 'MyUX / Hello UI (Edge / Moto G)',
+    androidVersions: 'Android 12 – 15',
+    aec: 'varies',
+    ns: 'software',
+    eq: 'supported',
+    overlayNotes:
+      'Allow Unrestricted background battery and disable Moto Gametime silent-block for persistent mic notifications.',
+  },
+  {
+    brand: 'Apple iPhone',
+    deviceFocus: 'iOS Safari / Home Screen Web App',
+    androidVersions: 'iOS 16 – 19',
+    aec: 'hardware',
+    ns: 'hardware',
+    eq: 'supported',
+    overlayNotes:
+      'Safari enforces strict privacy caps on SoC/RAM readouts. Use Share → Add to Home Screen for full-screen thumb layout.',
   },
 ];
 

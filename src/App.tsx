@@ -222,7 +222,7 @@ export default function App() {
                 SONIC <span className="text-[#00D4FF]">EDGE</span>
               </span>
               <p className="flex items-center gap-1 text-[11px] text-slate-300">
-                <span>v2.2 · Native DSP Ready</span>
+                <span>v2.3 · Native DSP Ready</span>
                 <CheckCircle2 className="h-3 w-3 text-emerald-400" />
               </p>
             </div>
@@ -375,6 +375,7 @@ export default function App() {
                 peakDb={engine.peakDb}
                 isClipping={engine.isClipping}
                 gateAttenuating={engine.gateAttenuating}
+                limiterReductionDb={engine.limiterReductionDb}
                 analyserRef={engine.analyserRef}
                 onUpdateConfig={handleUpdateAudio}
                 onToggleMic={handleToggleMic}
@@ -384,9 +385,11 @@ export default function App() {
                 config={audioConfig}
                 devices={engine.devices}
                 playingTone={engine.playingTone}
+                playingChannel={engine.playingChannel}
                 onUpdateConfig={handleUpdateAudio}
                 onSelectEqPreset={handleSelectEqPreset}
                 onPlayTone={engine.playTestTone}
+                onPlayChannel={engine.playDirectionalChime}
                 onRefreshDevices={engine.refreshDevices}
               />
             )}
@@ -408,6 +411,8 @@ export default function App() {
             perf={engine.perf}
             micPermission={engine.micPermission}
             overlayConfig={overlayConfig}
+            playingChannel={engine.playingChannel}
+            onPlayChannel={engine.playDirectionalChime}
             onRequestMicTest={() => {
               setTab('audio');
               setAudioSubTab('mic');

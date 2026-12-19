@@ -6,6 +6,7 @@ import type {
   DetectedDevice,
   NoiseSuppressionLevel,
   PerformanceSnapshot,
+  SpatialChannel,
 } from '../types/sonic';
 
 interface ChromiumMemoryInfo {
@@ -55,10 +56,12 @@ function classifyConnection(label: string): DetectedDevice['connectionType'] {
   return 'unknown';
 }
 
-function getNoiseGateThresholdDb(level: NoiseSuppressionLevel): number {
+function getNoiseGateThresholdDb(level: NoiseSuppressionLevel, customThreshold?: number): number {
+  if (level === 'off') return -100;
+  if (typeof customThreshold === 'number' && Number.isFinite(customThreshold)) {
+    return Math.max(-60, Math.min(-20, customThreshold));
+  }
   switch (level) {
-    case 'off':
-      return -100;
     case 'low':
       return -58;
     case 'medium':
@@ -117,7 +120,9 @@ export function useSonicAudioEngine(config: AudioConfig) {
   const [peakDb, setPeakDb] = useState(-60);
   const [isClipping, setIsClipping] = useState(false);
   const [gateAttenuating, setGateAttenuating] = useState(false);
+  const [limiterReductionDb, setLimiterReductionDb] = useState(0);
   const [playingTone, setPlayingTone] = useState<TestToneKind | null>(null);
+  const [playingChannel, setPlayingChannel] = useState<SpatialChannel | null>(null);
   const [perf, setPerf] = useState<PerformanceSnapshot>({
     audioState: 'idle',
     sampleRateHz: null,
@@ -137,9 +142,15 @@ export function useSonicAudioEngine(config: AudioConfig) {
   const bassFilterRef = useRef<BiquadFilterNode | null>(null);
   const midFilterRef = useRef<BiquadFilterNode | null>(null);
   const clarityFilterRef = useRef<BiquadFilterNode | null>(null);
+  const footstepFilterRef = useRef<BiquadFilterNode | null>(null);
   const trebleFilterRef = useRef<BiquadFilterNode | null>(null);
+  const voiceLowRef = useRef<BiquadFilterNode | null>(null);
+  const voiceHighRef = useRef<BiquadFilterNode | null>(null);
+  const micBoostRef = useRef<GainNode | null>(null);
   const compressorRef = useRef<DynamicsCompressorNode | null>(null);
+  const limiterRef = useRef<DynamicsCompressorNode | null>(null);
   const gateGainRef = useRef<GainNode | null>(null);
+  const pannerRef = useRef<StereoPannerNode | null>(null);
   const monitorGainRef = useRef<GainNode | null>(null);
   const toneGainRef = useRef<GainNode | null>(null);
   const outputGainRef = useRef<GainNode | null>(null);
@@ -200,9 +211,10 @@ export function useSonicAudioEngine(config: AudioConfig) {
     const now = ctx.currentTime;
     const active = cfg.masterEnabled;
 
-    // Rumble cut high-pass: stronger in Tournament Voice mode
+    // Adjustable rumble cut high-pass (40–250 Hz), clamped slightly higher in Tournament mode
     if (highPassRef.current) {
-      const hpFreq = active ? (cfg.tournamentVoice ? 135 : 85) : 10;
+      const baseHp = Math.max(40, Math.min(250, cfg.highPassHz ?? 110));
+      const hpFreq = active ? (cfg.tournamentVoice ? Math.max(baseHp, 135) : baseHp) : 10;
       highPassRef.current.frequency.setTargetAtTime(hpFreq, now, 0.03);
     }
 
@@ -225,12 +237,72 @@ export function useSonicAudioEngine(config: AudioConfig) {
       clarityFilterRef.current.gain.setTargetAtTime(boostDb, now, 0.03);
     }
 
-    // Dynamics compressor acts as smooth AGC / safety limiter
+    // Footstep Clarity presence peaking filter centered at 4.2 kHz
+    if (footstepFilterRef.current) {
+      const fsDb = active ? ((cfg.footstepClarity ?? 65) / 100) * 6.0 : 0;
+      footstepFilterRef.current.gain.setTargetAtTime(fsDb, now, 0.03);
+    }
+
+    // Voice Changer coloration filters (Normal / Deep / Sharp / Radio)
+    if (voiceLowRef.current && voiceHighRef.current) {
+      const mode = active ? (cfg.voiceChanger ?? 'normal') : 'normal';
+      if (mode === 'deep') {
+        voiceLowRef.current.type = 'lowshelf';
+        voiceLowRef.current.frequency.setTargetAtTime(240, now, 0.03);
+        voiceLowRef.current.gain.setTargetAtTime(8.5, now, 0.03);
+        voiceHighRef.current.type = 'lowpass';
+        voiceHighRef.current.frequency.setTargetAtTime(2800, now, 0.03);
+        voiceHighRef.current.gain.setTargetAtTime(0, now, 0.03);
+      } else if (mode === 'sharp') {
+        voiceLowRef.current.type = 'highpass';
+        voiceLowRef.current.frequency.setTargetAtTime(280, now, 0.03);
+        voiceLowRef.current.gain.setTargetAtTime(0, now, 0.03);
+        voiceHighRef.current.type = 'highshelf';
+        voiceHighRef.current.frequency.setTargetAtTime(2600, now, 0.03);
+        voiceHighRef.current.gain.setTargetAtTime(7.5, now, 0.03);
+      } else if (mode === 'radio') {
+        voiceLowRef.current.type = 'highpass';
+        voiceLowRef.current.frequency.setTargetAtTime(520, now, 0.03);
+        voiceLowRef.current.gain.setTargetAtTime(0, now, 0.03);
+        voiceHighRef.current.type = 'lowpass';
+        voiceHighRef.current.frequency.setTargetAtTime(2600, now, 0.03);
+        voiceHighRef.current.gain.setTargetAtTime(0, now, 0.03);
+      } else {
+        voiceLowRef.current.type = 'lowshelf';
+        voiceLowRef.current.frequency.setTargetAtTime(200, now, 0.03);
+        voiceLowRef.current.gain.setTargetAtTime(0, now, 0.03);
+        voiceHighRef.current.type = 'highshelf';
+        voiceHighRef.current.frequency.setTargetAtTime(4000, now, 0.03);
+        voiceHighRef.current.gain.setTargetAtTime(0, now, 0.03);
+      }
+    }
+
+    // Mic Boost pre-gain (0 to +18 dB)
+    if (micBoostRef.current) {
+      const boostDb = active ? Math.max(0, Math.min(18, cfg.micBoostDb ?? 0)) : 0;
+      micBoostRef.current.gain.setTargetAtTime(Math.pow(10, boostDb / 20), now, 0.025);
+    }
+
+    // Dynamics compressor acts as smooth AGC leveling
     if (compressorRef.current) {
       const compress = active && cfg.autoGainControl;
       compressorRef.current.threshold.setTargetAtTime(compress ? -22 : -4, now, 0.05);
       compressorRef.current.ratio.setTargetAtTime(compress ? 4 : 1.5, now, 0.05);
       compressorRef.current.knee.setTargetAtTime(compress ? 18 : 6, now, 0.05);
+    }
+
+    // Dedicated safety peak limiter (-1 dBFS ceiling, 20:1 ratio)
+    if (limiterRef.current) {
+      const limOn = active && (cfg.limiterEnabled ?? true);
+      limiterRef.current.threshold.setTargetAtTime(limOn ? -1.5 : 0, now, 0.02);
+      limiterRef.current.ratio.setTargetAtTime(limOn ? 20 : 1, now, 0.02);
+      limiterRef.current.knee.setTargetAtTime(limOn ? 2 : 0, now, 0.02);
+    }
+
+    // Headphone stereo balance (-1 Left to +1 Right)
+    if (pannerRef.current) {
+      const bal = Math.max(-1, Math.min(1, cfg.headphoneBalance ?? 0));
+      pannerRef.current.pan.setTargetAtTime(bal, now, 0.03);
     }
 
     // Safe output gain cap (-6 to +3 dB)
@@ -276,16 +348,41 @@ export function useSonicAudioEngine(config: AudioConfig) {
       clarity.frequency.value = 2800;
       clarity.Q.value = 1.35;
 
+      const footstep = ctx.createBiquadFilter();
+      footstep.type = 'peaking';
+      footstep.frequency.value = 4200;
+      footstep.Q.value = 1.1;
+
       const treble = ctx.createBiquadFilter();
       treble.type = 'highshelf';
       treble.frequency.value = 5200;
+
+      const voiceLow = ctx.createBiquadFilter();
+      voiceLow.type = 'lowshelf';
+      voiceLow.frequency.value = 200;
+
+      const voiceHigh = ctx.createBiquadFilter();
+      voiceHigh.type = 'highshelf';
+      voiceHigh.frequency.value = 4000;
+
+      const micBoost = ctx.createGain();
+      micBoost.gain.value = 1;
 
       const comp = ctx.createDynamicsCompressor();
       comp.attack.value = 0.008;
       comp.release.value = 0.14;
 
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.06;
+      limiter.threshold.value = -1.5;
+      limiter.ratio.value = 20;
+
       const gate = ctx.createGain();
       gate.gain.value = 1;
+
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = 0;
 
       const outGain = ctx.createGain();
       outGain.gain.value = 1;
@@ -300,32 +397,42 @@ export function useSonicAudioEngine(config: AudioConfig) {
       analyser.fftSize = 1024;
       analyser.smoothingTimeConstant = 0.75;
 
-      // Processing bus: Filters -> Compressor -> Gate -> Analyser
+      // Processing bus: HP -> EQ -> Clarity -> Footstep -> VoiceFX -> Boost -> Comp -> Limiter -> Gate -> Analyser
       hp.connect(bass);
       bass.connect(mid);
       mid.connect(clarity);
-      clarity.connect(treble);
-      treble.connect(comp);
-      comp.connect(gate);
+      clarity.connect(footstep);
+      footstep.connect(treble);
+      treble.connect(voiceLow);
+      voiceLow.connect(voiceHigh);
+      voiceHigh.connect(micBoost);
+      micBoost.connect(comp);
+      comp.connect(limiter);
+      limiter.connect(gate);
       gate.connect(analyser);
 
       // Optional mic monitor loopback (OFF by default to prevent echo/feedback)
       gate.connect(monGain);
-      monGain.connect(outGain);
+      monGain.connect(panner);
+      panner.connect(outGain);
 
       // Test tones enter the EQ bus so users hear real EQ changes
       toneGain.connect(bass);
-      // Direct tone path to speakers via output gain when mic is closed
-      toneGain.connect(outGain);
       outGain.connect(ctx.destination);
 
       highPassRef.current = hp;
       bassFilterRef.current = bass;
       midFilterRef.current = mid;
       clarityFilterRef.current = clarity;
+      footstepFilterRef.current = footstep;
       trebleFilterRef.current = treble;
+      voiceLowRef.current = voiceLow;
+      voiceHighRef.current = voiceHigh;
+      micBoostRef.current = micBoost;
       compressorRef.current = comp;
+      limiterRef.current = limiter;
       gateGainRef.current = gate;
+      pannerRef.current = panner;
       monitorGainRef.current = monGain;
       toneGainRef.current = toneGain;
       outputGainRef.current = outGain;
@@ -421,7 +528,7 @@ export function useSonicAudioEngine(config: AudioConfig) {
             gateGainRef.current.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
             setGateAttenuating(true);
           } else if (cfg.masterEnabled && cfg.noiseSuppression !== 'off') {
-            const threshDb = getNoiseGateThresholdDb(cfg.noiseSuppression);
+            const threshDb = getNoiseGateThresholdDb(cfg.noiseSuppression, cfg.gateThresholdDb);
             const shouldGate = db < threshDb;
             const target = shouldGate ? 0.14 : 1.0;
             gateGainRef.current.gain.setTargetAtTime(
@@ -443,6 +550,9 @@ export function useSonicAudioEngine(config: AudioConfig) {
           setLevelDb(db);
           setPeakDb(peakHold);
           setIsClipping(maxAbs >= 0.96);
+          setLimiterReductionDb(
+            limiterRef.current ? Number(Math.abs(limiterRef.current.reduction).toFixed(1)) : 0
+          );
         }
       }
 
@@ -622,22 +732,31 @@ export function useSonicAudioEngine(config: AudioConfig) {
       eqMid.type = 'peaking';
       eqMid.frequency.value = 1100;
       eqMid.Q.value = 1.0;
+      const eqFootstep = ctx.createBiquadFilter();
+      eqFootstep.type = 'peaking';
+      eqFootstep.frequency.value = 4200;
+      eqFootstep.Q.value = 1.1;
       const eqTreble = ctx.createBiquadFilter();
       eqTreble.type = 'highshelf';
       eqTreble.frequency.value = 5200;
+      const tonePan = ctx.createStereoPanner();
 
       const cfg = configRef.current;
       eqBass.gain.value = cfg.masterEnabled ? cfg.eq.bass : 0;
       eqMid.gain.value = cfg.masterEnabled ? cfg.eq.mid : 0;
+      eqFootstep.gain.value = cfg.masterEnabled ? ((cfg.footstepClarity ?? 65) / 100) * 6.0 : 0;
       eqTreble.gain.value = cfg.masterEnabled ? cfg.eq.treble : 0;
+      tonePan.pan.value = Math.max(-1, Math.min(1, cfg.headphoneBalance ?? 0));
 
       const masterToneGain = ctx.createGain();
-      masterToneGain.gain.value = 0.22;
+      masterToneGain.gain.value = 0.22 * Math.pow(10, Math.max(-6, Math.min(3, cfg.outputGainDb)) / 20);
 
       masterToneGain.connect(eqBass);
       eqBass.connect(eqMid);
-      eqMid.connect(eqTreble);
-      eqTreble.connect(ctx.destination);
+      eqMid.connect(eqFootstep);
+      eqFootstep.connect(eqTreble);
+      eqTreble.connect(tonePan);
+      tonePan.connect(ctx.destination);
       if (analyserRef.current) {
         eqTreble.connect(analyserRef.current);
       }
@@ -723,7 +842,9 @@ export function useSonicAudioEngine(config: AudioConfig) {
         try {
           eqBass.disconnect();
           eqMid.disconnect();
+          eqFootstep.disconnect();
           eqTreble.disconnect();
+          tonePan.disconnect();
           masterToneGain.disconnect();
         } catch {
           // Ignore.
@@ -731,6 +852,53 @@ export function useSonicAudioEngine(config: AudioConfig) {
       }, 3250);
     },
     [ensureAudioContext, playingTone, stopTestTone]
+  );
+
+  const playDirectionalChime = useCallback(
+    async (channel: SpatialChannel) => {
+      const ctx = await ensureAudioContext();
+      const cfg = configRef.current;
+      const widthScale = Math.max(0, Math.min(1.5, (cfg.stereoWidth ?? 100) / 100));
+      const basePan = channel === 'left' ? -1 : channel === 'right' ? 1 : 0;
+      const finalPan = Math.max(
+        -1,
+        Math.min(1, basePan * Math.min(1, widthScale) + (cfg.headphoneBalance ?? 0) * 0.35)
+      );
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      const freq = channel === 'left' ? 440 : channel === 'right' ? 660 : 523.25;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.16);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.24, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = finalPan;
+
+      osc.connect(gain);
+      gain.connect(pan);
+      pan.connect(ctx.destination);
+
+      setPlayingChannel(channel);
+      osc.start(now);
+      osc.stop(now + 0.42);
+      window.setTimeout(() => {
+        setPlayingChannel((curr) => (curr === channel ? null : curr));
+        try {
+          osc.disconnect();
+          gain.disconnect();
+          pan.disconnect();
+        } catch {
+          // Ignore.
+        }
+      }, 450);
+    },
+    [ensureAudioContext]
   );
 
   // Release all audio hardware cleanly on unmount
@@ -757,12 +925,15 @@ export function useSonicAudioEngine(config: AudioConfig) {
     peakDb,
     isClipping,
     gateAttenuating,
+    limiterReductionDb,
     playingTone,
+    playingChannel,
     perf,
     analyserRef,
     startMic,
     stopMic,
     playTestTone,
+    playDirectionalChime,
     stopTestTone,
     refreshDevices,
     queryMicPermission,

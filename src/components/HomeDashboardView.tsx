@@ -8,6 +8,7 @@ import {
   Gamepad2,
   Gauge,
   HelpCircle,
+  LogIn,
   Layers,
   Mic,
   MicOff,
@@ -81,8 +82,45 @@ export function HomeDashboardView({
   onNextBgScene,
 }: HomeDashboardViewProps) {
   const [joinCode, setJoinCode] = useState('');
+  const [joinError, setJoinError] = useState('');
+  const [recentCodes, setRecentCodes] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('sonic_edge_recent_codes');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((c) => typeof c === 'string').slice(0, 5) : [];
+    } catch {
+      return [];
+    }
+  });
   const [editingName, setEditingName] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const saveRecentCode = (code: string) => {
+    const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (clean.length < 4) return;
+    setRecentCodes((prev) => {
+      const next = [clean, ...prev.filter((c) => c !== clean)].slice(0, 5);
+      try {
+        localStorage.setItem('sonic_edge_recent_codes', JSON.stringify(next));
+      } catch {
+        // Ignore.
+      }
+      return next;
+    });
+  };
+
+  const handleJoinSubmit = (targetCode?: string) => {
+    const code = (targetCode ?? joinCode).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 4) {
+      setJoinError('Enter at least 4 letters or numbers.');
+      return;
+    }
+    setJoinError('');
+    saveRecentCode(code);
+    onJoinRoom(code);
+    setJoinCode('');
+    onOpenTab('voice');
+  };
 
   const meterPct = Math.max(0, Math.min(100, Math.round(((levelDb + 60) / 60) * 100)));
   const sizePx = overlayConfig.size === 'mini' ? 36 : overlayConfig.size === 'standard' ? 52 : 44;
@@ -263,7 +301,7 @@ export function HomeDashboardView({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-white">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                <span>Sonic Edge v2.2</span>
+                <span>Sonic Edge v2.3</span>
               </div>
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
             </div>
@@ -540,31 +578,66 @@ export function HomeDashboardView({
               </button>
             </div>
           </div>
-
-          {!roomCode && (
-            <div className="flex items-center gap-2 pt-1">
-              <input
-                type="text"
-                maxLength={8}
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                placeholder="ENTER ROOM CODE TO JOIN"
-                className="min-w-0 flex-1 h-9 rounded-xl border border-[#273659] bg-[#070B18] px-3 font-mono text-xs tracking-[0.16em] text-center text-[#00D4FF] placeholder:text-slate-500"
-              />
-              <button
-                type="button"
-                disabled={joinCode.length < 4}
-                onClick={() => {
-                  onJoinRoom(joinCode);
-                  onOpenTab('voice');
-                }}
-                className="h-9 px-4 rounded-xl border border-[#00D4FF]/50 bg-[#0B1E3D] text-xs font-bold text-[#00D4FF] disabled:opacity-40 cursor-pointer"
-              >
-                Join
-              </button>
-            </div>
-          )}
         </div>
+      </section>
+
+      {/* Card 7: Dedicated Compact Join Team Card (Home Dashboard Only) */}
+      <section className="rounded-2xl border border-[#22D3EE]/45 bg-[#081226]/92 p-4 shadow-[0_0_20px_rgba(0,212,255,0.12)] space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-white">
+            <LogIn className="h-4 w-4 text-[#00D4FF]" />
+            <span>Join Team</span>
+          </div>
+          <span className="text-[11px] text-slate-400">Live WebRTC room code</span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleJoinSubmit();
+          }}
+          className="flex items-center gap-2"
+        >
+          <input
+            type="text"
+            maxLength={8}
+            value={joinCode}
+            onChange={(e) => {
+              setJoinError('');
+              setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+            }}
+            placeholder="ENTER CODE (E.G. SE492X)"
+            aria-label="Team room code to join"
+            className="min-w-0 flex-1 h-11 rounded-xl border border-[#273B63] bg-[#060B18] px-3 font-mono text-xs tracking-[0.16em] text-center text-[#00D4FF] placeholder:text-slate-500 focus:border-[#00D4FF] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={joinCode.length < 4 || squadStatus === 'connecting'}
+            className="h-11 px-5 rounded-xl bg-gradient-to-r from-[#22D3EE] to-[#3B82F6] text-xs font-bold text-[#030B14] disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {squadStatus === 'connecting' ? 'Joining...' : 'Join'}
+          </button>
+        </form>
+
+        {joinError && (
+          <p className="text-[11px] text-amber-300">{joinError}</p>
+        )}
+
+        {recentCodes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span className="text-[11px] text-slate-400 mr-1">Recent:</span>
+            {recentCodes.map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => handleJoinSubmit(code)}
+                className="h-7 px-2.5 rounded-lg border border-[#273B63] bg-[#0D1A33] font-mono text-[11px] tracking-wider text-cyan-200 hover:border-[#00D4FF] cursor-pointer"
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

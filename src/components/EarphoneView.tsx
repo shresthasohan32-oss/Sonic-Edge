@@ -1,16 +1,18 @@
 import { Headphones, Info, Play, RefreshCw, Square, Volume2 } from 'lucide-react';
 import type { TestToneKind } from '../audio/useSonicAudioEngine';
 import { EQ_PRESETS } from '../data/presets';
-import type { AudioConfig, DetectedDevice, EqPresetId } from '../types/sonic';
+import type { AudioConfig, DetectedDevice, EqPresetId, SpatialChannel } from '../types/sonic';
 import { EqCurveChart } from './AudioCanvas';
 
 interface EarphoneViewProps {
   config: AudioConfig;
   devices: DetectedDevice[];
   playingTone: TestToneKind | null;
+  playingChannel?: SpatialChannel | null;
   onUpdateConfig: (patch: Partial<AudioConfig>, setCustom?: boolean) => void;
   onSelectEqPreset: (preset: EqPresetId) => void;
   onPlayTone: (kind: TestToneKind) => void;
+  onPlayChannel?: (channel: SpatialChannel) => void;
   onRefreshDevices: () => void;
 }
 
@@ -26,9 +28,11 @@ export function EarphoneView({
   config,
   devices,
   playingTone,
+  playingChannel = null,
   onUpdateConfig,
   onSelectEqPreset,
   onPlayTone,
+  onPlayChannel,
   onRefreshDevices,
 }: EarphoneViewProps) {
   const outputs = devices.filter((d) => d.kind === 'audiooutput');
@@ -175,6 +179,120 @@ export function EarphoneView({
             })}
           </div>
         </div>
+      </section>
+
+      {/* Footstep Clarity, Headphone Balance & Stereo Width Boost */}
+      <section className="rounded-xl border border-[#2563EB]/45 bg-[#0B1226]/92 p-5 md:p-6 space-y-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-base font-semibold text-slate-100">
+              Footstep Clarity &amp; Spatial Balance
+            </h3>
+            <p className="text-xs text-slate-400">
+              Enhance 4.2 kHz directional movement cues, adjust left/right balance, and widen stereo separation.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateConfig({ headphoneBalance: 0, stereoWidth: 100, footstepClarity: 65 }, true)
+            }
+            className="min-h-[38px] rounded-lg border border-[#1E2E4A] bg-[#0F1A33] px-3 text-xs font-medium text-slate-200 hover:border-slate-500 self-start sm:self-auto cursor-pointer whitespace-nowrap"
+          >
+            Center Reset
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-200">Footstep Clarity</span>
+              <span className="font-mono tabular-nums text-[#00D4FF]">
+                {config.footstepClarity ?? 65}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={config.footstepClarity ?? 65}
+              onChange={(e) => onUpdateConfig({ footstepClarity: Number(e.target.value) }, true)}
+              className="sonic-slider w-full"
+              aria-label="Footstep clarity presence boost"
+            />
+            <p className="text-[11px] text-slate-500">Peaking lift around 4.2 kHz for crisp steps &amp; reloads.</p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-200">Headphone Balance</span>
+              <span className="font-mono tabular-nums text-[#00D4FF]">
+                {(config.headphoneBalance ?? 0) === 0
+                  ? 'Center'
+                  : (config.headphoneBalance ?? 0) < 0
+                  ? `L ${Math.round(Math.abs(config.headphoneBalance ?? 0) * 100)}%`
+                  : `R ${Math.round((config.headphoneBalance ?? 0) * 100)}%`}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={-1}
+              max={1}
+              step={0.05}
+              value={config.headphoneBalance ?? 0}
+              onChange={(e) => onUpdateConfig({ headphoneBalance: Number(e.target.value) }, true)}
+              className="sonic-slider w-full"
+              aria-label="Headphone left right balance"
+            />
+            <p className="text-[11px] text-slate-500">Compensates uneven earbuds or ear-cup volume.</p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-200">Stereo Width Boost</span>
+              <span className="font-mono tabular-nums text-[#00D4FF]">
+                {config.stereoWidth ?? 100}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={150}
+              step={5}
+              value={config.stereoWidth ?? 100}
+              onChange={(e) => onUpdateConfig({ stereoWidth: Number(e.target.value) }, true)}
+              className="sonic-slider w-full"
+              aria-label="Stereo width boost"
+            />
+            <p className="text-[11px] text-slate-500">0% mono downmix, 100% natural, 150% wide stage.</p>
+          </div>
+        </div>
+
+        {onPlayChannel && (
+          <div className="border-t border-[#1E2E4A] pt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs text-slate-300">Verify ear-cup direction with a live chime:</span>
+            <div className="grid grid-cols-3 gap-2 sm:flex">
+              {(['left', 'center', 'right'] as SpatialChannel[]).map((ch) => {
+                const active = playingChannel === ch;
+                return (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => onPlayChannel(ch)}
+                    className={`min-h-[42px] px-4 rounded-xl border text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                      active
+                        ? 'border-[#00D4FF] bg-[#00D4FF] text-[#030B14]'
+                        : 'border-[#1E2E4A] bg-[#070B18] text-slate-200 hover:border-[#00D4FF]/60'
+                    }`}
+                  >
+                    Test {ch}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Output Device Detection + Safe Volume Guidance */}
