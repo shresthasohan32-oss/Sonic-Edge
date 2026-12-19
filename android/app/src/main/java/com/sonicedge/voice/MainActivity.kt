@@ -339,7 +339,7 @@ class MainActivity : AppCompatActivity() {
                 cfg.lastError != null -> "Error · Tap Start"
                 cfg.running && cfg.muted -> "Mic Active · MUTED"
                 cfg.running -> "Mic Live · AEC/NS/EQ On"
-                else -> "Standby · Native DSP Ready"
+                else -> "v2.0 · Native DSP Ready"
             }
 
             tvStatus.text = when {

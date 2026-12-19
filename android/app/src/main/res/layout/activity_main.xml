@@ -63,7 +63,7 @@
                     android:id="@+id/tv_header_status"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Standby · Native DSP Ready"
+                    android:text="v2.0 · Native DSP Ready"
                     android:textColor="@color/se_cyan"
                     android:textSize="11sp" />
             </LinearLayout>

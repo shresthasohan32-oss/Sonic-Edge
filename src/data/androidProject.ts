@@ -3,964 +3,199 @@ import type { AndroidSourceFile } from '../types/sonic';
 
 export const ANDROID_SOURCE_FILES: AndroidSourceFile[] = [
   {
-    path: 'settings.gradle.kts',
-    filename: 'settings.gradle.kts',
-    language: 'gradle',
-    summary: 'Root Gradle project configuration for Android Studio.',
-    content: `pluginManagement {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-rootProject.name = "SonicEdge"
-include(":app")
-`,
+    path: "settings.gradle.kts",
+    filename: "settings.gradle.kts",
+    language: "gradle",
+    summary: "Root Gradle project configuration for Android Studio.",
+    content: "pluginManagement {\n    repositories {\n        google()\n        mavenCentral()\n        gradlePluginPortal()\n    }\n}\ndependencyResolutionManagement {\n    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n    repositories {\n        google()\n        mavenCentral()\n    }\n}\nrootProject.name = \"SonicEdge\"\ninclude(\":app\")\n",
   },
   {
-    path: 'build.gradle.kts',
-    filename: 'build.gradle.kts (root)',
-    language: 'gradle',
-    summary: 'Top-level Gradle plugins (AGP 8.7 + Kotlin 2.0).',
-    content: `plugins {
-    id("com.android.application") version "8.7.2" apply false
-    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
-}
-`,
+    path: "build.gradle.kts",
+    filename: "build.gradle.kts (root)",
+    language: "gradle",
+    summary: "Top-level Gradle plugins (AGP 8.7 + Kotlin 2.0).",
+    content: "plugins {\n    id(\"com.android.application\") version \"8.7.2\" apply false\n    id(\"org.jetbrains.kotlin.android\") version \"2.0.21\" apply false\n}\n",
   },
   {
-    path: 'gradle.properties',
-    filename: 'gradle.properties',
-    language: 'gradle',
-    summary: 'Lean AndroidX & R8 Gradle flags.',
-    content: `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-android.useAndroidX=true
-android.nonTransitiveRClass=true
-kotlin.code.style=official
-`,
+    path: "gradle.properties",
+    filename: "gradle.properties",
+    language: "gradle",
+    summary: "Lean AndroidX & R8 Gradle flags.",
+    content: "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.nonTransitiveRClass=true\nkotlin.code.style=official\n",
   },
   {
-    path: 'app/build.gradle.kts',
-    filename: 'app/build.gradle.kts',
-    language: 'gradle',
-    summary: 'Native Kotlin module with R8 shrinking enabled (target ~5–8 MB real APK).',
-    content: `plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
-
-android {
-    namespace = "com.sonicedge.voice"
-    compileSdk = 35
-
-    defaultConfig {
-        applicationId = "com.sonicedge.voice"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
-
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-            signingConfig = signingConfigs.getByName("debug")
-        }
-        debug {
-            isMinifyEnabled = false
-        }
-    }
-
-    buildFeatures {
-        viewBinding = false
-        compose = false
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-}
-
-dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-}
-`,
+    path: "app/build.gradle.kts",
+    filename: "app/build.gradle.kts",
+    language: "gradle",
+    summary: "Native Kotlin module v2.0.0 with R8 shrinking enabled.",
+    content: "plugins {\n    id(\"com.android.application\")\n    id(\"org.jetbrains.kotlin.android\")\n}\n\nandroid {\n    namespace = \"com.sonicedge.voice\"\n    compileSdk = 35\n\n    defaultConfig {\n        applicationId = \"com.sonicedge.voice\"\n        minSdk = 26\n        targetSdk = 35\n        versionCode = 2\n        versionName = \"2.0.0\"\n\n        ndk {\n            abiFilters += listOf(\"arm64-v8a\", \"armeabi-v7a\")\n        }\n    }\n\n    buildTypes {\n        release {\n            isMinifyEnabled = true\n            isShrinkResources = true\n            proguardFiles(\n                getDefaultProguardFile(\"proguard-android-optimize.txt\"),\n                \"proguard-rules.pro\"\n            )\n            signingConfig = signingConfigs.getByName(\"debug\")\n        }\n        debug {\n            isMinifyEnabled = false\n        }\n    }\n\n    buildFeatures {\n        viewBinding = false\n        compose = false\n    }\n\n    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions {\n        jvmTarget = \"17\"\n    }\n}\n\ndependencies {\n    implementation(\"androidx.core:core-ktx:1.15.0\")\n    implementation(\"androidx.appcompat:appcompat:1.7.0\")\n}\n",
   },
   {
-    path: 'app/proguard-rules.pro',
-    filename: 'proguard-rules.pro',
-    language: 'gradle',
-    summary: 'R8 keep rules for native audio classes.',
-    content: `-keep class com.sonicedge.voice.** { *; }
--dontwarn android.media.audiofx.**
-`,
+    path: "app/proguard-rules.pro",
+    filename: "proguard-rules.pro",
+    language: "gradle",
+    summary: "R8 keep rules for native audio classes.",
+    content: "-keep class com.sonicedge.voice.** { *; }\n-dontwarn android.media.audiofx.**\n",
   },
   {
-    path: 'app/src/main/AndroidManifest.xml',
-    filename: 'AndroidManifest.xml',
-    language: 'xml',
-    summary: 'Standalone native Android app manifest with overlay & mic permissions (no browser, no ads).',
-    content: `<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-
-    <application
-        android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:supportsRtl="true"
-        android:theme="@style/Theme.SonicEdge">
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:screenOrientation="fullUser"
-            android:configChanges="orientation|screenSize|keyboardHidden">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <service
-            android:name=".overlay.FloatingOverlayService"
-            android:enabled="true"
-            android:exported="false" />
-
-        <service
-            android:name=".audio.SonicAudioService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
-    </application>
-</manifest>
-`,
+    path: "app/src/main/AndroidManifest.xml",
+    filename: "AndroidManifest.xml",
+    language: "xml",
+    summary: "Standalone native Android app manifest (no browser, no ads, no INTERNET).",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n    <uses-permission android:name=\"android.permission.SYSTEM_ALERT_WINDOW\" />\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MICROPHONE\" />\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n\n    <application\n        android:allowBackup=\"false\"\n        android:icon=\"@mipmap/ic_launcher\"\n        android:roundIcon=\"@mipmap/ic_launcher\"\n        android:label=\"@string/app_name\"\n        android:supportsRtl=\"true\"\n        android:theme=\"@style/Theme.SonicEdge\">\n\n        <activity\n            android:name=\".MainActivity\"\n            android:exported=\"true\"\n            android:screenOrientation=\"fullUser\"\n            android:configChanges=\"orientation|screenSize|keyboardHidden\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n\n        <service\n            android:name=\".overlay.FloatingOverlayService\"\n            android:enabled=\"true\"\n            android:exported=\"false\" />\n\n        <service\n            android:name=\".audio.SonicAudioService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"microphone\" />\n    </application>\n</manifest>\n",
   },
   {
-    path: 'app/src/main/res/values/strings.xml',
-    filename: 'strings.xml',
-    language: 'xml',
-    summary: 'Native app strings.',
-    content: `<resources>
-    <string name="app_name">SONIC EDGE</string>
-</resources>
-`,
+    path: "app/src/main/res/values/strings.xml",
+    filename: "strings.xml",
+    language: "xml",
+    summary: "Native app strings.",
+    content: "<resources>\n    <string name=\"app_name\">SONIC EDGE</string>\n    <string name=\"notif_channel_name\">SONIC EDGE Voice Engine</string>\n</resources>\n",
   },
   {
-    path: 'app/src/main/res/values/colors.xml',
-    filename: 'colors.xml',
-    language: 'xml',
-    summary: 'Dark gaming palette tokens.',
-    content: `<resources>
-    <color name="se_bg">#070B11</color>
-    <color name="se_surface">#0E141F</color>
-    <color name="se_line">#1E293B</color>
-    <color name="se_cyan">#00D4FF</color>
-    <color name="se_text">#F1F5F9</color>
-    <color name="se_muted">#94A3B8</color>
-</resources>
-`,
+    path: "app/src/main/res/values/colors.xml",
+    filename: "colors.xml",
+    language: "xml",
+    summary: "Dark gaming palette tokens.",
+    content: "<resources>\n    <color name=\"se_bg\">#05080F</color>\n    <color name=\"se_surface\">#D90E141F</color>\n    <color name=\"se_surface_solid\">#0E141F</color>\n    <color name=\"se_surface_alt\">#141D2D</color>\n    <color name=\"se_line\">#1E293B</color>\n    <color name=\"se_cyan\">#00D4FF</color>\n    <color name=\"se_cyan_dark\">#04131A</color>\n    <color name=\"se_green\">#10B981</color>\n    <color name=\"se_red\">#EF4444</color>\n    <color name=\"se_amber\">#F59E0B</color>\n    <color name=\"se_text\">#F1F5F9</color>\n    <color name=\"se_muted\">#94A3B8</color>\n    <color name=\"se_dim\">#64748B</color>\n</resources>\n",
   },
   {
-    path: 'app/src/main/res/values/themes.xml',
-    filename: 'themes.xml',
-    language: 'xml',
-    summary: 'Lean native dark theme (no Material bloat).',
-    content: `<resources>
-    <style name="Theme.SonicEdge" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@color/se_bg</item>
-        <item name="android:statusBarColor">@color/se_bg</item>
-        <item name="android:navigationBarColor">@color/se_bg</item>
-    </style>
-</resources>
-`,
+    path: "app/src/main/res/values/themes.xml",
+    filename: "themes.xml",
+    language: "xml",
+    summary: "Lean native dark theme (no Material bloat).",
+    content: "<resources>\n    <style name=\"Theme.SonicEdge\" parent=\"Theme.AppCompat.NoActionBar\">\n        <item name=\"android:windowBackground\">@color/se_bg</item>\n        <item name=\"android:statusBarColor\">@color/se_bg</item>\n        <item name=\"android:navigationBarColor\">@color/se_bg</item>\n    </style>\n</resources>\n",
   },
   {
-    path: 'app/src/main/res/layout/activity_main.xml',
-    filename: 'activity_main.xml',
-    language: 'xml',
-    summary: 'Lightweight native Android dashboard layout matching SONIC EDGE.',
-    content: `<?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/se_bg"
-    android:fillViewport="true">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="20dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="20dp">
-
-            <ImageView
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:src="@drawable/ic_sonic_emblem"
-                android:contentDescription="@string/app_name" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:layout_marginStart="12dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="SONIC EDGE"
-                    android:textColor="@color/se_text"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_device_info"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Native Gaming Voice Engine"
-                    android:textColor="@color/se_muted"
-                    android:textSize="12sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/se_surface"
-            android:orientation="vertical"
-            android:padding="16dp"
-            android:layout_marginBottom="14dp">
-
-            <TextView
-                android:id="@+id/tv_status"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Mic Standby · Ready"
-                android:textColor="@color/se_cyan"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_level"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Input Level: -60.0 dBFS"
-                android:textColor="@color/se_muted"
-                android:textSize="12sp"
-                android:layout_marginTop="4dp" />
-
-            <ProgressBar
-                android:id="@+id/pb_level"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:max="60"
-                android:progress="0"
-                android:progressTint="@color/se_cyan"
-                android:layout_marginTop="10dp" />
-
-            <Button
-                android:id="@+id/btn_toggle_mic"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:text="Start Voice Processing"
-                android:textColor="#04131A"
-                android:backgroundTint="@color/se_cyan"
-                android:textStyle="bold"
-                android:layout_marginTop="14dp" />
-
-            <Button
-                android:id="@+id/btn_toggle_overlay"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:text="Launch Floating Overlay"
-                android:textColor="@color/se_text"
-                android:backgroundTint="@color/se_line"
-                android:layout_marginTop="10dp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/se_surface"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Hardware Compatibility"
-                android:textColor="@color/se_text"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_compat"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Checking device..."
-                android:textColor="@color/se_muted"
-                android:textSize="12sp"
-                android:lineSpacingExtra="4dp"
-                android:layout_marginTop="8dp" />
-        </LinearLayout>
-    </LinearLayout>
-</ScrollView>
-`,
+    path: "app/src/main/res/drawable/bg_card.xml",
+    filename: "bg_card.xml",
+    language: "xml",
+    summary: "Translucent obsidian card drawable.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <solid android:color=\"#D90E141F\" />\n    <stroke android:width=\"1dp\" android:color=\"#1E293B\" />\n    <corners android:radius=\"14dp\" />\n</shape>\n",
   },
   {
-    path: 'app/src/main/res/layout/view_floating_overlay.xml',
-    filename: 'view_floating_overlay.xml',
-    language: 'xml',
-    summary: 'Compact native floating overlay XML using your emblem PNG.',
-    content: `<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:background="#EE070B11"
-    android:padding="4dp">
-
-    <ImageButton
-        android:id="@+id/btn_overlay_handle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:src="@drawable/ic_sonic_emblem"
-        android:scaleType="centerCrop"
-        android:background="@android:color/transparent"
-        android:contentDescription="SONIC EDGE Overlay" />
-
-    <LinearLayout
-        android:id="@+id/overlay_expanded_panel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:visibility="gone"
-        android:paddingStart="6dp">
-
-        <ImageButton
-            android:id="@+id/btn_overlay_mute"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:src="@android:drawable/ic_btn_speak_now"
-            android:tint="@color/se_cyan"
-            android:background="#141D2D"
-            android:contentDescription="Mute" />
-
-        <ImageButton
-            android:id="@+id/btn_overlay_close"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="4dp"
-            android:src="@android:drawable/ic_menu_close_clear_cancel"
-            android:tint="@color/se_muted"
-            android:background="#141D2D"
-            android:contentDescription="Close Overlay" />
-    </LinearLayout>
-</LinearLayout>
-`,
+    path: "app/src/main/res/drawable/bg_card_cyan.xml",
+    filename: "bg_card_cyan.xml",
+    language: "xml",
+    summary: "Highlighted cyan card drawable.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <solid android:color=\"#E60B1726\" />\n    <stroke android:width=\"1dp\" android:color=\"#5500D4FF\" />\n    <corners android:radius=\"14dp\" />\n</shape>\n",
   },
   {
-    path: 'app/src/main/java/com/sonicedge/voice/MainActivity.kt',
-    filename: 'MainActivity.kt',
-    language: 'kotlin',
-    summary: 'Standalone native entry Activity with runtime permissions, mic engine, and overlay launcher.',
-    content: `package com.sonicedge.voice
-
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Bundle
-import android.provider.Settings
-import android.widget.Button
-import android.widget.ProgressBar
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import com.sonicedge.voice.audio.SonicAudioEngine
-import com.sonicedge.voice.compat.DeviceCompatChecker
-import com.sonicedge.voice.overlay.FloatingOverlayService
-
-class MainActivity : AppCompatActivity() {
-
-    private lateinit var engine: SonicAudioEngine
-    private var running = false
-    private var overlayActive = false
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-
-        engine = SonicAudioEngine(this)
-
-        val tvDevice = findViewById<TextView>(R.id.tv_device_info)
-        val tvStatus = findViewById<TextView>(R.id.tv_status)
-        val tvLevel = findViewById<TextView>(R.id.tv_level)
-        val pbLevel = findViewById<ProgressBar>(R.id.pb_level)
-        val tvCompat = findViewById<TextView>(R.id.tv_compat)
-        val btnMic = findViewById<Button>(R.id.btn_toggle_mic)
-        val btnOverlay = findViewById<Button>(R.id.btn_toggle_overlay)
-
-        val report = DeviceCompatChecker.inspect(this)
-        val caps = engine.checkCapabilities()
-        tvDevice.text = "\${report.manufacturer} \${report.model} · Android \${report.androidVersion}"
-        tvCompat.text = buildString {
-            appendLine("Echo Canceler (AEC): \${if (caps.echoCancelerAvailable) "Supported" else "Unavailable"}")
-            appendLine("Noise Suppressor (NS): \${if (caps.noiseSuppressorAvailable) "Supported" else "Unavailable"}")
-            appendLine("Auto Gain Control (AGC): \${if (caps.autoGainControlAvailable) "Supported" else "Unavailable"}")
-            appendLine("Equalizer: \${if (caps.equalizerAvailable) "Supported" else "Unavailable"}")
-            appendLine("Outputs: \${report.connectedOutputs.joinToString(", ").ifBlank { "Default" }}")
-            appendLine()
-            append(report.oemGuidance)
-        }
-
-        btnMic.setOnClickListener {
-            if (!running) {
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                    != PackageManager.PERMISSION_GRANTED
-                ) {
-                    ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
-                    return@setOnClickListener
-                }
-                running = true
-                btnMic.text = "Stop Voice Processing"
-                tvStatus.text = "Mic Processing Active (AEC + NS + AGC)"
-                engine.startMicMonitor(
-                    enableAec = true,
-                    enableNs = true,
-                    enableAgc = true,
-                    onLevelDb = { db ->
-                        runOnUiThread {
-                            tvLevel.text = "Input Level: \${"%.1f".format(db)} dBFS"
-                            pbLevel.progress = (db + 60.0).toInt().coerceIn(0, 60)
-                        }
-                    },
-                    onError = { err ->
-                        runOnUiThread {
-                            running = false
-                            btnMic.text = "Start Voice Processing"
-                            tvStatus.text = err
-                        }
-                    }
-                )
-            } else {
-                engine.stop()
-                running = false
-                btnMic.text = "Start Voice Processing"
-                tvStatus.text = "Mic Standby · Ready"
-                pbLevel.progress = 0
-                tvLevel.text = "Input Level: -60.0 dBFS"
-            }
-        }
-
-        btnOverlay.setOnClickListener {
-            if (!Settings.canDrawOverlays(this)) {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:\$packageName")
-                    )
-                )
-                return@setOnClickListener
-            }
-            val intent = Intent(this, FloatingOverlayService::class.java)
-            if (!overlayActive) {
-                startService(intent)
-                overlayActive = true
-                btnOverlay.text = "Hide Floating Overlay"
-            } else {
-                stopService(intent)
-                overlayActive = false
-                btnOverlay.text = "Launch Floating Overlay"
-            }
-        }
-    }
-
-    override fun onDestroy() {
-        engine.stop()
-        super.onDestroy()
-    }
-}
-`,
+    path: "app/src/main/res/drawable/bg_btn_cyan.xml",
+    filename: "bg_btn_cyan.xml",
+    language: "xml",
+    summary: "Primary cyan button drawable.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <solid android:color=\"#00D4FF\" />\n    <corners android:radius=\"10dp\" />\n</shape>\n",
   },
   {
-    path: 'app/src/main/java/com/sonicedge/voice/audio/SonicAudioEngine.kt',
-    filename: 'SonicAudioEngine.kt',
-    language: 'kotlin',
-    summary: 'Native AudioRecord + AcousticEchoCanceler + NoiseSuppressor + AGC + Equalizer engine.',
-    content: `package com.sonicedge.voice.audio
-
-import android.annotation.SuppressLint
-import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioFormat
-import android.media.AudioManager
-import android.media.AudioRecord
-import android.media.MediaRecorder
-import android.media.audiofx.AcousticEchoCanceler
-import android.media.audiofx.AutomaticGainControl
-import android.media.audiofx.Equalizer
-import android.media.audiofx.NoiseSuppressor
-import kotlin.concurrent.thread
-import kotlin.math.log10
-import kotlin.math.sqrt
-
-data class EffectAvailability(
-    val echoCancelerAvailable: Boolean,
-    val noiseSuppressorAvailable: Boolean,
-    val autoGainControlAvailable: Boolean,
-    val equalizerAvailable: Boolean
-)
-
-class SonicAudioEngine(private val context: Context) {
-
-    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private var audioRecord: AudioRecord? = null
-    private var aec: AcousticEchoCanceler? = null
-    private var ns: NoiseSuppressor? = null
-    private var agc: AutomaticGainControl? = null
-    private var equalizer: Equalizer? = null
-    private var captureThread: Thread? = null
-    private var focusRequest: AudioFocusRequest? = null
-
-    @Volatile
-    private var running = false
-
-    fun checkCapabilities(): EffectAvailability {
-        return EffectAvailability(
-            echoCancelerAvailable = AcousticEchoCanceler.isAvailable(),
-            noiseSuppressorAvailable = NoiseSuppressor.isAvailable(),
-            autoGainControlAvailable = AutomaticGainControl.isAvailable(),
-            equalizerAvailable = runCatching {
-                val eq = Equalizer(0, 0)
-                val ok = eq.numberOfBands > 0
-                eq.release()
-                ok
-            }.getOrDefault(false)
-        )
-    }
-
-    @SuppressLint("MissingPermission")
-    fun startMicMonitor(
-        enableAec: Boolean,
-        enableNs: Boolean,
-        enableAgc: Boolean,
-        onLevelDb: (Double) -> Unit,
-        onError: (String) -> Unit
-    ) {
-        if (running) return
-
-        val sampleRate = 48000
-        val channelConfig = AudioFormat.CHANNEL_IN_MONO
-        val encoding = AudioFormat.ENCODING_PCM_16BIT
-        val minBuf = AudioRecord.getMinBufferSize(sampleRate, channelConfig, encoding)
-        if (minBuf <= 0) {
-            onError("Unsupported AudioRecord configuration on this device.")
-            return
-        }
-
-        requestAudioFocus()
-
-        val recorder = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                sampleRate,
-                channelConfig,
-                encoding,
-                minBuf * 2
-            )
-        } catch (t: Throwable) {
-            onError("Failed to initialize AudioRecord: \${t.message}")
-            return
-        }
-
-        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            recorder.release()
-            onError("AudioRecord could not initialize.")
-            return
-        }
-
-        val sessionId = recorder.audioSessionId
-        if (enableAec && AcousticEchoCanceler.isAvailable()) {
-            aec = AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
-        }
-        if (enableNs && NoiseSuppressor.isAvailable()) {
-            ns = NoiseSuppressor.create(sessionId)?.apply { enabled = true }
-        }
-        if (enableAgc && AutomaticGainControl.isAvailable()) {
-            agc = AutomaticGainControl.create(sessionId)?.apply { enabled = true }
-        }
-
-        audioRecord = recorder
-        running = true
-        recorder.startRecording()
-
-        captureThread = thread(name = "SonicEdge-Capture", priority = Thread.NORM_PRIORITY) {
-            val buffer = ShortArray(minBuf)
-            while (running) {
-                val read = recorder.read(buffer, 0, buffer.size)
-                if (read > 0) {
-                    var sum = 0.0
-                    for (i in 0 until read) {
-                        val norm = buffer[i] / 32768.0
-                        sum += norm * norm
-                    }
-                    val rms = sqrt(sum / read)
-                    val db = if (rms > 1e-5) (20.0 * log10(rms)).coerceIn(-60.0, 0.0) else -60.0
-                    onLevelDb(db)
-                }
-            }
-        }
-    }
-
-    private fun requestAudioFocus() {
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(attrs)
-            .setOnAudioFocusChangeListener { change ->
-                if (change == AudioManager.AUDIOFOCUS_LOSS) stop()
-            }
-            .build()
-        focusRequest = req
-        audioManager.requestAudioFocus(req)
-    }
-
-    fun stop() {
-        running = false
-        captureThread?.join(250)
-        captureThread = null
-        aec?.runCatching { release() }; aec = null
-        ns?.runCatching { release() }; ns = null
-        agc?.runCatching { release() }; agc = null
-        equalizer?.runCatching { release() }; equalizer = null
-        audioRecord?.runCatching {
-            if (recordingState == AudioRecord.RECORDSTATE_RECORDING) stop()
-            release()
-        }
-        audioRecord = null
-        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-        focusRequest = null
-    }
-}
-`,
+    path: "app/src/main/res/drawable/bg_btn_dark.xml",
+    filename: "bg_btn_dark.xml",
+    language: "xml",
+    summary: "Secondary dark button drawable.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <solid android:color=\"#141D2D\" />\n    <stroke android:width=\"1dp\" android:color=\"#273549\" />\n    <corners android:radius=\"10dp\" />\n</shape>\n",
   },
   {
-    path: 'app/src/main/java/com/sonicedge/voice/audio/SonicAudioService.kt',
-    filename: 'SonicAudioService.kt',
-    language: 'kotlin',
-    summary: 'Minimal foreground service placeholder for active audio sessions.',
-    content: `package com.sonicedge.voice.audio
-
-import android.app.Service
-import android.content.Intent
-import android.os.IBinder
-
-class SonicAudioService : Service() {
-    override fun onBind(intent: Intent?): IBinder? = null
-}
-`,
+    path: "app/src/main/res/drawable/bg_btn_danger.xml",
+    filename: "bg_btn_danger.xml",
+    language: "xml",
+    summary: "Danger/stop button drawable.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <solid android:color=\"#3B1219\" />\n    <stroke android:width=\"1dp\" android:color=\"#EF4444\" />\n    <corners android:radius=\"10dp\" />\n</shape>\n",
   },
   {
-    path: 'app/src/main/java/com/sonicedge/voice/overlay/FloatingOverlayService.kt',
-    filename: 'FloatingOverlayService.kt',
-    language: 'kotlin',
-    summary: 'True system-level TYPE_APPLICATION_OVERLAY draggable floating button over Free Fire / PUBG / BGMI.',
-    content: `package com.sonicedge.voice.overlay
-
-import android.app.Service
-import android.content.Intent
-import android.content.res.Configuration
-import android.graphics.PixelFormat
-import android.os.IBinder
-import android.view.Gravity
-import android.view.LayoutInflater
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewConfiguration
-import android.view.WindowManager
-import android.widget.ImageButton
-import android.widget.LinearLayout
-import com.sonicedge.voice.R
-import kotlin.math.abs
-
-class FloatingOverlayService : Service() {
-
-    private lateinit var windowManager: WindowManager
-    private lateinit var overlayView: View
-    private lateinit var layoutParams: WindowManager.LayoutParams
-    private var expandedPanel: LinearLayout? = null
-    private var isExpanded = false
-
-    private val prefs by lazy { getSharedPreferences("sonic_edge_overlay", MODE_PRIVATE) }
-
-    override fun onCreate() {
-        super.onCreate()
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
-        overlayView = LayoutInflater.from(this).inflate(R.layout.view_floating_overlay, null)
-        expandedPanel = overlayView.findViewById(R.id.overlay_expanded_panel)
-
-        layoutParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt("overlay_x", 24)
-            y = prefs.getInt("overlay_y", 180)
-        }
-
-        val handle = overlayView.findViewById<ImageButton>(R.id.btn_overlay_handle)
-        var initialX = 0
-        var initialY = 0
-        var downRawX = 0f
-        var downRawY = 0f
-        var dragged = false
-
-        handle.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    initialX = layoutParams.x
-                    initialY = layoutParams.y
-                    downRawX = event.rawX
-                    downRawY = event.rawY
-                    dragged = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - downRawX
-                    val dy = event.rawY - downRawY
-                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
-                        dragged = true
-                        layoutParams.x = (initialX + dx.toInt()).coerceAtLeast(0)
-                        layoutParams.y = (initialY + dy.toInt()).coerceAtLeast(0)
-                        windowManager.updateViewLayout(overlayView, layoutParams)
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (dragged) {
-                        prefs.edit()
-                            .putInt("overlay_x", layoutParams.x)
-                            .putInt("overlay_y", layoutParams.y)
-                            .apply()
-                    } else {
-                        isExpanded = !isExpanded
-                        expandedPanel?.visibility = if (isExpanded) View.VISIBLE else View.GONE
-                    }
-                    true
-                }
-                else -> false
-            }
-        }
-
-        overlayView.findViewById<ImageButton>(R.id.btn_overlay_close)?.setOnClickListener {
-            stopSelf()
-        }
-
-        windowManager.addView(overlayView, layoutParams)
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        val dm = resources.displayMetrics
-        layoutParams.x = layoutParams.x.coerceIn(0, (dm.widthPixels - 96).coerceAtLeast(0))
-        layoutParams.y = layoutParams.y.coerceIn(0, (dm.heightPixels - 96).coerceAtLeast(0))
-        windowManager.updateViewLayout(overlayView, layoutParams)
-    }
-
-    override fun onDestroy() {
-        if (::overlayView.isInitialized) windowManager.removeView(overlayView)
-        super.onDestroy()
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-}
-`,
+    path: "app/src/main/res/drawable/bg_hero_scrim.xml",
+    filename: "bg_hero_scrim.xml",
+    language: "xml",
+    summary: "Dark gradient scrim over anime hero backdrop.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <gradient\n        android:angle=\"270\"\n        android:startColor=\"#8805080F\"\n        android:centerColor=\"#BA05080F\"\n        android:endColor=\"#FA05080F\" />\n</shape>\n",
   },
   {
-    path: 'app/src/main/java/com/sonicedge/voice/compat/DeviceCompatChecker.kt',
-    filename: 'DeviceCompatChecker.kt',
-    language: 'kotlin',
-    summary: 'OEM audio & overlay diagnostics (Infinix GT 20 Pro, Xiaomi, Samsung, Realme).',
-    content: `package com.sonicedge.voice.compat
-
-import android.content.Context
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
-import android.os.Build
-
-data class DeviceCompatReport(
-    val manufacturer: String,
-    val model: String,
-    val androidVersion: String,
-    val sdkInt: Int,
-    val connectedOutputs: List<String>,
-    val oemGuidance: String
-)
-
-object DeviceCompatChecker {
-    fun inspect(context: Context): DeviceCompatReport {
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { dev ->
-            when (dev.type) {
-                AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Wired 3.5mm Headset"
-                AudioDeviceInfo.TYPE_USB_HEADSET,
-                AudioDeviceInfo.TYPE_USB_DEVICE -> "USB-C Audio"
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth Audio (\${dev.productName})"
-                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Built-in Speaker"
-                else -> dev.productName?.toString().orEmpty().ifBlank { "Output (\${dev.type})" }
-            }
-        }.distinct()
-
-        val brand = Build.MANUFACTURER.lowercase()
-        val guidance = when {
-            brand.contains("infinix") -> "Infinix XOS: Allow Display Over Other Apps and exclude SONIC EDGE from Game Mode auto-clean."
-            brand.contains("xiaomi") || brand.contains("poco") || brand.contains("redmi") -> "Xiaomi/HyperOS: Also enable 'Display pop-up windows while running in background'."
-            brand.contains("samsung") -> "Samsung One UI: Keep Game Booster power saving from stopping the overlay service."
-            else -> "Verify AEC, NS, and Equalizer support live on this device."
-        }
-
-        return DeviceCompatReport(Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE ?: "?", Build.VERSION.SDK_INT, outputs, guidance)
-    }
-}
-`,
+    path: "app/src/main/res/drawable/bg_overlay_pill.xml",
+    filename: "bg_overlay_pill.xml",
+    language: "xml",
+    summary: "Floating overlay rounded container drawable.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"rectangle\">\n    <solid android:color=\"#EE070B11\" />\n    <stroke android:width=\"1dp\" android:color=\"#6600D4FF\" />\n    <corners android:radius=\"26dp\" />\n</shape>\n",
   },
   {
-    path: '.github/workflows/build-apk.yml',
-    filename: 'build-apk.yml',
-    language: 'gradle',
-    summary: 'FREE automated cloud APK builder — upload to GitHub to get a downloadable .apk with no PC setup!',
-    content: `name: Build SONIC EDGE APK
-
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Configure pre-installed Android SDK
-        shell: bash
-        run: |
-          set -e
-          SDK_DIR="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          if [ ! -d "$SDK_DIR" ]; then
-            echo "::error::Android SDK directory not found at $SDK_DIR"
-            exit 1
-          fi
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "sdk.dir=$SDK_DIR" > local.properties
-          SDKMGR="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-          if [ -n "$SDKMGR" ]; then
-            yes | "$SDKMGR" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
-            "$SDKMGR" --sdk_root="$SDK_DIR" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-          fi
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
-
-      - name: Build Standalone Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: SONIC-EDGE-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-`,
+    path: "app/src/main/res/drawable/bg_overlay_ring.xml",
+    filename: "bg_overlay_ring.xml",
+    language: "xml",
+    summary: "Active cyan ring for floating overlay icon.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"oval\">\n    <solid android:color=\"#070B11\" />\n    <stroke android:width=\"2dp\" android:color=\"#00D4FF\" />\n</shape>\n",
   },
   {
-    path: 'BUILD_APK_STEPS.md',
-    filename: 'BUILD_APK_STEPS.md',
-    language: 'markdown',
-    summary: 'Simple step-by-step guide to produce and install the real standalone .apk file on Android.',
-    content: `# How to Turn This Project into a Real Standalone Android APK
-
-This is a **100% native Kotlin Android app** (NO Chrome, NO browser, NO WebView).
-Once compiled into \`.apk\`, it installs directly into **Android Settings -> Apps** with your custom **SONIC EDGE** logo.
-
-## Option A — FREE Cloud Build (No Android Studio / No Strong PC Needed!)
-1. Create a free account at https://github.com and create a new repository.
-2. Upload all extracted files from this ZIP (make sure \`.github/workflows/build-apk.yml\` is included!).
-3. Click the **Actions** tab on GitHub -> click **Build SONIC EDGE APK** -> wait ~2 minutes.
-4. Download **SONIC-EDGE-APK** (\`app-debug.apk\`) straight to your phone!
-5. Tap the downloaded \`.apk\` file -> allow **Install unknown apps** -> tap **Install**.
-
-## Option B — Android Studio (Local PC)
-1. Install Android Studio -> click **Open** -> choose this extracted folder.
-2. Let Gradle sync once.
-3. Click **Build -> Build Bundle(s) / APK(s) -> Build APK(s)**.
-4. Transfer the generated \`.apk\` to your phone and tap **Install**.
-`,
+    path: "app/src/main/res/drawable/bg_overlay_ring_muted.xml",
+    filename: "bg_overlay_ring_muted.xml",
+    language: "xml",
+    summary: "Muted red ring for floating overlay icon.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<shape xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:shape=\"oval\">\n    <solid android:color=\"#2A0B10\" />\n    <stroke android:width=\"2dp\" android:color=\"#EF4444\" />\n</shape>\n",
   },
+  {
+    path: "app/src/main/res/layout/activity_main.xml",
+    filename: "activity_main.xml",
+    language: "xml",
+    summary: "Full v2.0 4-tab gaming UI (Voice, Audio EQ, Overlay, Device) over anime backdrop.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<FrameLayout xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:layout_width=\"match_parent\"\n    android:layout_height=\"match_parent\"\n    android:background=\"@color/se_bg\">\n\n    <!-- Full-bleed Anime Hero Backdrop -->\n    <ImageView\n        android:id=\"@+id/iv_hero_bg\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"match_parent\"\n        android:src=\"@drawable/bg_anime_hero\"\n        android:scaleType=\"centerCrop\"\n        android:alpha=\"0.45\"\n        android:contentDescription=\"@null\" />\n\n    <!-- Dark Gradient Scrim for Crisp Readability -->\n    <View\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"match_parent\"\n        android:background=\"@drawable/bg_hero_scrim\" />\n\n    <LinearLayout\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"match_parent\"\n        android:orientation=\"vertical\">\n\n        <!-- Header Bar -->\n        <LinearLayout\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:orientation=\"horizontal\"\n            android:gravity=\"center_vertical\"\n            android:paddingHorizontal=\"16dp\"\n            android:paddingTop=\"14dp\"\n            android:paddingBottom=\"10dp\"\n            android:background=\"#CC05080F\">\n\n            <ImageView\n                android:layout_width=\"40dp\"\n                android:layout_height=\"40dp\"\n                android:src=\"@drawable/ic_sonic_emblem\"\n                android:scaleType=\"centerCrop\"\n                android:contentDescription=\"@string/app_name\" />\n\n            <LinearLayout\n                android:layout_width=\"0dp\"\n                android:layout_height=\"wrap_content\"\n                android:layout_weight=\"1\"\n                android:orientation=\"vertical\"\n                android:layout_marginStart=\"10dp\">\n\n                <TextView\n                    android:layout_width=\"wrap_content\"\n                    android:layout_height=\"wrap_content\"\n                    android:text=\"SONIC EDGE\"\n                    android:textColor=\"@color/se_text\"\n                    android:textSize=\"17sp\"\n                    android:textStyle=\"bold\"\n                    android:letterSpacing=\"0.06\" />\n\n                <TextView\n                    android:id=\"@+id/tv_header_status\"\n                    android:layout_width=\"wrap_content\"\n                    android:layout_height=\"wrap_content\"\n                    android:text=\"v2.0 \u00b7 Native DSP Ready\"\n                    android:textColor=\"@color/se_cyan\"\n                    android:textSize=\"11sp\" />\n            </LinearLayout>\n\n            <TextView\n                android:id=\"@+id/btn_fx_toggle\"\n                android:layout_width=\"wrap_content\"\n                android:layout_height=\"wrap_content\"\n                android:text=\"FX ON\"\n                android:textColor=\"@color/se_cyan\"\n                android:textSize=\"11sp\"\n                android:textStyle=\"bold\"\n                android:paddingHorizontal=\"10dp\"\n                android:paddingVertical=\"6dp\"\n                android:background=\"@drawable/bg_btn_dark\" />\n        </LinearLayout>\n\n        <!-- Divider -->\n        <View\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"1dp\"\n            android:background=\"#261E293B\" />\n\n        <!-- Scrollable Content Area -->\n        <ScrollView\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"0dp\"\n            android:layout_weight=\"1\"\n            android:fillViewport=\"true\"\n            android:clipToPadding=\"false\"\n            android:paddingHorizontal=\"14dp\"\n            android:paddingTop=\"14dp\"\n            android:paddingBottom=\"18dp\">\n\n            <FrameLayout\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\">\n\n                <!-- TAB 1: VOICE ENHANCER -->\n                <LinearLayout\n                    android:id=\"@+id/tab_voice\"\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:orientation=\"vertical\"\n                    android:visibility=\"visible\">\n\n                    <!-- Hero Status Card -->\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card_cyan\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"16dp\"\n                        android:layout_marginBottom=\"12dp\">\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\"\n                            android:gravity=\"center_vertical\">\n\n                            <LinearLayout\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:orientation=\"vertical\">\n\n                                <TextView\n                                    android:id=\"@+id/tv_status\"\n                                    android:layout_width=\"wrap_content\"\n                                    android:layout_height=\"wrap_content\"\n                                    android:text=\"Mic Standby \u00b7 Ready\"\n                                    android:textColor=\"@color/se_cyan\"\n                                    android:textSize=\"15sp\"\n                                    android:textStyle=\"bold\" />\n\n                                <TextView\n                                    android:id=\"@+id/tv_level\"\n                                    android:layout_width=\"wrap_content\"\n                                    android:layout_height=\"wrap_content\"\n                                    android:text=\"Input: -60.0 dBFS \u00b7 Gate Closed\"\n                                    android:textColor=\"@color/se_muted\"\n                                    android:textSize=\"12sp\"\n                                    android:layout_marginTop=\"2dp\" />\n                            </LinearLayout>\n\n                            <TextView\n                                android:id=\"@+id/tv_speaking_badge\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:text=\"IDLE\"\n                                android:textColor=\"@color/se_muted\"\n                                android:textSize=\"10sp\"\n                                android:textStyle=\"bold\"\n                                android:paddingHorizontal=\"8dp\"\n                                android:paddingVertical=\"4dp\"\n                                android:background=\"@drawable/bg_btn_dark\" />\n                        </LinearLayout>\n\n                        <ProgressBar\n                            android:id=\"@+id/pb_level\"\n                            style=\"?android:attr/progressBarStyleHorizontal\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"10dp\"\n                            android:max=\"60\"\n                            android:progress=\"0\"\n                            android:progressTint=\"@color/se_cyan\"\n                            android:progressBackgroundTint=\"#1E293B\"\n                            android:layout_marginTop=\"12dp\" />\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\"\n                            android:layout_marginTop=\"14dp\">\n\n                            <TextView\n                                android:id=\"@+id/btn_toggle_mic\"\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"44dp\"\n                                android:layout_weight=\"1\"\n                                android:gravity=\"center\"\n                                android:text=\"START MIC ENGINE\"\n                                android:textColor=\"@color/se_cyan_dark\"\n                                android:textSize=\"13sp\"\n                                android:textStyle=\"bold\"\n                                android:background=\"@drawable/bg_btn_cyan\" />\n\n                            <TextView\n                                android:id=\"@+id/btn_quick_mute\"\n                                android:layout_width=\"90dp\"\n                                android:layout_height=\"44dp\"\n                                android:layout_marginStart=\"8dp\"\n                                android:gravity=\"center\"\n                                android:text=\"MUTE\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"12sp\"\n                                android:textStyle=\"bold\"\n                                android:background=\"@drawable/bg_btn_dark\" />\n                        </LinearLayout>\n                    </LinearLayout>\n\n                    <!-- Gaming Mode Presets -->\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"14dp\"\n                        android:layout_marginBottom=\"12dp\">\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"GAMING MODE PRESETS\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:textStyle=\"bold\"\n                            android:letterSpacing=\"0.08\" />\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\"\n                            android:layout_marginTop=\"10dp\">\n\n                            <TextView\n                                android:id=\"@+id/preset_tournament\"\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"36dp\"\n                                android:layout_weight=\"1\"\n                                android:gravity=\"center\"\n                                android:text=\"Tournament\"\n                                android:textColor=\"@color/se_cyan_dark\"\n                                android:textSize=\"11sp\"\n                                android:textStyle=\"bold\"\n                                android:background=\"@drawable/bg_btn_cyan\" />\n\n                            <TextView\n                                android:id=\"@+id/preset_headphone\"\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"36dp\"\n                                android:layout_weight=\"1\"\n                                android:layout_marginStart=\"6dp\"\n                                android:gravity=\"center\"\n                                android:text=\"Headphone\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"11sp\"\n                                android:background=\"@drawable/bg_btn_dark\" />\n\n                            <TextView\n                                android:id=\"@+id/preset_lowcpu\"\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"36dp\"\n                                android:layout_weight=\"1\"\n                                android:layout_marginStart=\"6dp\"\n                                android:gravity=\"center\"\n                                android:text=\"Low CPU\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"11sp\"\n                                android:background=\"@drawable/bg_btn_dark\" />\n                        </LinearLayout>\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\"\n                            android:layout_marginTop=\"6dp\">\n\n                            <TextView\n                                android:id=\"@+id/preset_voice\"\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"36dp\"\n                                android:layout_weight=\"1\"\n                                android:gravity=\"center\"\n                                android:text=\"Voice Focus\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"11sp\"\n                                android:background=\"@drawable/bg_btn_dark\" />\n\n                            <TextView\n                                android:id=\"@+id/preset_balanced\"\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"36dp\"\n                                android:layout_weight=\"1\"\n                                android:layout_marginStart=\"6dp\"\n                                android:gravity=\"center\"\n                                android:text=\"Balanced\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"11sp\"\n                                android:background=\"@drawable/bg_btn_dark\" />\n                        </LinearLayout>\n\n                        <TextView\n                            android:id=\"@+id/tv_preset_desc\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"Max noise cancel, echo reduction &amp; footstep treble clarity.\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:layout_marginTop=\"8dp\" />\n                    </LinearLayout>\n\n                    <!-- Live Voice Filter Toggles -->\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"14dp\"\n                        android:layout_marginBottom=\"12dp\">\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"MICROPHONE FILTERS (LIVE)\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:textStyle=\"bold\"\n                            android:letterSpacing=\"0.08\"\n                            android:layout_marginBottom=\"8dp\" />\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\"\n                            android:gravity=\"center_vertical\"\n                            android:paddingVertical=\"6dp\">\n\n                            <LinearLayout\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:orientation=\"vertical\">\n\n                                <TextView\n                                    android:layout_width=\"wrap_content\"\n                                    android:layout_height=\"wrap_content\"\n                                    android:text=\"Noise Reduction (NS)\"\n                                    android:textColor=\"@color/se_text\"\n                                    android:textSize=\"13sp\"\n                                    android:textStyle=\"bold\" />\n\n                                <TextView\n                                    android:layout_width=\"wrap_content\"\n                                    android:layout_height=\"wrap_content\"\n                                    android:text=\"Cuts fan, wind &amp; background hiss\"\n                                    android:textColor=\"@color/se_muted\"\n                                    android:textSize=\"11sp\" />\n                            </LinearLayout>\n\n                            <Switch\n                                android:id=\"@+id/sw_ns\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:checked=\"true\" />\n                        </LinearLayout>\n\n                        <View\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"1dp\"\n                            android:background=\"#261E293B\" />\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\"\n                            android:gravity=\"center_vertical\"\n                            android:paddingVertical=\"6dp\">\n\n                            <LinearLayout\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:orientation=\"vertical\">\n\n                                <TextView\n                                    android:layout_width=\"wrap_content\"\n                                    android:layout_height=\"wrap_content\"\n                                    android:text=\"Echo Cancellation (AEC)\"\n                                    android:textColor=\"@color/se_text\"\n                                    android:textSize=\"13sp\"\n                                    android:textStyle=\"bold\" />\n\n                                <TextView\n                                    android:layout_width=\"wrap_content\"\n                                    android:layout_height=\"wrap_content\"\n                                    android:text=\"Stops speaker feedback &amp; game echo\"\n                                    android:textColor=\"@color/se_muted\"\n                                    android:textSize=\"11sp\" />\n                            </LinearLayout>\n\n                            <Switch\n                                android:id=\"@+id/sw_aec\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:checked=\"true\" />\n                        </LinearLayout>\n\n                        <View\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"1dp\"\n                            android:background=\"#261E293B\" />\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\"\n                            android:gravity=\"center_vertical\"\n                            android:paddingVertical=\"6dp\">\n\n                            <LinearLayout\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:orientation=\"vertical\">\n\n                                <TextView\n                                    android:layout_width=\"wrap_content\"\n                                    android:layout_height=\"wrap_content\"\n                                    android:text=\"Auto Gain Control (AGC)\"\n                                    android:textColor=\"@color/se_text\"\n                                    android:textSize=\"13sp\"\n                                    android:textStyle=\"bold\" />\n\n                                <TextView\n                                    android:layout_width=\"wrap_content\"\n                                    android:layout_height=\"wrap_content\"\n                                    android:text=\"Balances quiet whispers &amp; loud callouts\"\n                                    android:textColor=\"@color/se_muted\"\n                                    android:textSize=\"11sp\" />\n                            </LinearLayout>\n\n                            <Switch\n                                android:id=\"@+id/sw_agc\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:checked=\"true\" />\n                        </LinearLayout>\n                    </LinearLayout>\n\n                    <!-- Quick Floating Overlay Button -->\n                    <TextView\n                        android:id=\"@+id/btn_quick_overlay\"\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"44dp\"\n                        android:gravity=\"center\"\n                        android:text=\"LAUNCH FLOATING OVERLAY OVER GAMES\"\n                        android:textColor=\"@color/se_text\"\n                        android:textSize=\"12sp\"\n                        android:textStyle=\"bold\"\n                        android:background=\"@drawable/bg_btn_dark\" />\n                </LinearLayout>\n\n                <!-- TAB 2: AUDIO EQ & GATE -->\n                <LinearLayout\n                    android:id=\"@+id/tab_audio\"\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:orientation=\"vertical\"\n                    android:visibility=\"gone\">\n\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"16dp\"\n                        android:layout_marginBottom=\"12dp\">\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"EARPHONE 3-BAND EQUALIZER\"\n                            android:textColor=\"@color/se_cyan\"\n                            android:textSize=\"12sp\"\n                            android:textStyle=\"bold\"\n                            android:letterSpacing=\"0.06\" />\n\n                        <TextView\n                            android:id=\"@+id/tv_eq_status\"\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"Hardware EQ tuning ready\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:layout_marginTop=\"2dp\"\n                            android:layout_marginBottom=\"12dp\" />\n\n                        <!-- Bass -->\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\">\n\n                            <TextView\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:text=\"Bass (Low Punch)\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"13sp\" />\n\n                            <TextView\n                                android:id=\"@+id/tv_bass_val\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:text=\"-2 dB\"\n                                android:textColor=\"@color/se_cyan\"\n                                android:textSize=\"12sp\"\n                                android:textStyle=\"bold\" />\n                        </LinearLayout>\n\n                        <SeekBar\n                            android:id=\"@+id/sb_bass\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:max=\"24\"\n                            android:progress=\"10\"\n                            android:progressTint=\"@color/se_cyan\"\n                            android:thumbTint=\"@color/se_cyan\"\n                            android:layout_marginBottom=\"12dp\" />\n\n                        <!-- Voice Mid -->\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\">\n\n                            <TextView\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:text=\"Voice Clarity (Mid)\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"13sp\" />\n\n                            <TextView\n                                android:id=\"@+id/tv_mid_val\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:text=\"+3 dB\"\n                                android:textColor=\"@color/se_cyan\"\n                                android:textSize=\"12sp\"\n                                android:textStyle=\"bold\" />\n                        </LinearLayout>\n\n                        <SeekBar\n                            android:id=\"@+id/sb_mid\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:max=\"24\"\n                            android:progress=\"15\"\n                            android:progressTint=\"@color/se_cyan\"\n                            android:thumbTint=\"@color/se_cyan\"\n                            android:layout_marginBottom=\"12dp\" />\n\n                        <!-- Treble / Footsteps -->\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\">\n\n                            <TextView\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:text=\"Treble / Footsteps (High)\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"13sp\" />\n\n                            <TextView\n                                android:id=\"@+id/tv_treble_val\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:text=\"+4 dB\"\n                                android:textColor=\"@color/se_cyan\"\n                                android:textSize=\"12sp\"\n                                android:textStyle=\"bold\" />\n                        </LinearLayout>\n\n                        <SeekBar\n                            android:id=\"@+id/sb_treble\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:max=\"24\"\n                            android:progress=\"16\"\n                            android:progressTint=\"@color/se_cyan\"\n                            android:thumbTint=\"@color/se_cyan\" />\n\n                        <TextView\n                            android:id=\"@+id/btn_reset_eq\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"38dp\"\n                            android:layout_marginTop=\"14dp\"\n                            android:gravity=\"center\"\n                            android:text=\"Reset Equalizer to Flat (0 dB)\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"12sp\"\n                            android:background=\"@drawable/bg_btn_dark\" />\n                    </LinearLayout>\n\n                    <!-- Noise Gate Threshold -->\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"16dp\"\n                        android:layout_marginBottom=\"12dp\">\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\">\n\n                            <TextView\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:text=\"NOISE GATE THRESHOLD\"\n                                android:textColor=\"@color/se_muted\"\n                                android:textSize=\"11sp\"\n                                android:textStyle=\"bold\"\n                                android:letterSpacing=\"0.06\" />\n\n                            <TextView\n                                android:id=\"@+id/tv_gate_val\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:text=\"-42 dB\"\n                                android:textColor=\"@color/se_cyan\"\n                                android:textSize=\"12sp\"\n                                android:textStyle=\"bold\" />\n                        </LinearLayout>\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"Sounds softer than this level stay muted (higher = stricter).\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:layout_marginTop=\"4dp\"\n                            android:layout_marginBottom=\"8dp\" />\n\n                        <SeekBar\n                            android:id=\"@+id/sb_gate\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:max=\"40\"\n                            android:progress=\"18\"\n                            android:progressTint=\"@color/se_cyan\"\n                            android:thumbTint=\"@color/se_cyan\" />\n                    </LinearLayout>\n\n                    <!-- Headset Sound Test -->\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"16dp\">\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"HEADSET TEST TONE\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:textStyle=\"bold\"\n                            android:letterSpacing=\"0.06\" />\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"Play a short crisp chime to verify your wired or Bluetooth earphones.\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:layout_marginTop=\"4dp\"\n                            android:layout_marginBottom=\"10dp\" />\n\n                        <TextView\n                            android:id=\"@+id/btn_test_tone\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"42dp\"\n                            android:gravity=\"center\"\n                            android:text=\"PLAY TEST CHIME\"\n                            android:textColor=\"@color/se_cyan_dark\"\n                            android:textSize=\"12sp\"\n                            android:textStyle=\"bold\"\n                            android:background=\"@drawable/bg_btn_cyan\" />\n                    </LinearLayout>\n                </LinearLayout>\n\n                <!-- TAB 3: FLOATING OVERLAY -->\n                <LinearLayout\n                    android:id=\"@+id/tab_overlay\"\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:orientation=\"vertical\"\n                    android:visibility=\"gone\">\n\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card_cyan\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"16dp\"\n                        android:layout_marginBottom=\"12dp\">\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"FLOATING GAME OVERLAY\"\n                            android:textColor=\"@color/se_cyan\"\n                            android:textSize=\"12sp\"\n                            android:textStyle=\"bold\"\n                            android:letterSpacing=\"0.06\" />\n\n                        <TextView\n                            android:id=\"@+id/tv_overlay_perm\"\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"Checking Draw Over Apps permission...\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"12sp\"\n                            android:layout_marginTop=\"4dp\" />\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"Shows your draggable SONIC EDGE emblem above Free Fire, PUBG, BGMI, and CODM with live Mute, Noise Cancel, and Echo Cancel buttons.\"\n                            android:textColor=\"@color/se_text\"\n                            android:textSize=\"12sp\"\n                            android:lineSpacingExtra=\"2dp\"\n                            android:layout_marginTop=\"8dp\" />\n\n                        <TextView\n                            android:id=\"@+id/btn_toggle_overlay\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"44dp\"\n                            android:layout_marginTop=\"14dp\"\n                            android:gravity=\"center\"\n                            android:text=\"LAUNCH FLOATING OVERLAY\"\n                            android:textColor=\"@color/se_cyan_dark\"\n                            android:textSize=\"13sp\"\n                            android:textStyle=\"bold\"\n                            android:background=\"@drawable/bg_btn_cyan\" />\n\n                        <TextView\n                            android:id=\"@+id/btn_reset_overlay_pos\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"38dp\"\n                            android:layout_marginTop=\"8dp\"\n                            android:gravity=\"center\"\n                            android:text=\"Reset Overlay Position\"\n                            android:textColor=\"@color/se_text\"\n                            android:textSize=\"12sp\"\n                            android:background=\"@drawable/bg_btn_dark\" />\n                    </LinearLayout>\n\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"16dp\">\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"OVERLAY APPEARANCE\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:textStyle=\"bold\"\n                            android:letterSpacing=\"0.06\"\n                            android:layout_marginBottom=\"10dp\" />\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\">\n\n                            <TextView\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:text=\"Icon Size\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"13sp\" />\n\n                            <TextView\n                                android:id=\"@+id/tv_overlay_size_val\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:text=\"44 dp\"\n                                android:textColor=\"@color/se_cyan\"\n                                android:textSize=\"12sp\"\n                                android:textStyle=\"bold\" />\n                        </LinearLayout>\n\n                        <SeekBar\n                            android:id=\"@+id/sb_overlay_size\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:max=\"28\"\n                            android:progress=\"10\"\n                            android:progressTint=\"@color/se_cyan\"\n                            android:thumbTint=\"@color/se_cyan\"\n                            android:layout_marginBottom=\"12dp\" />\n\n                        <LinearLayout\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:orientation=\"horizontal\">\n\n                            <TextView\n                                android:layout_width=\"0dp\"\n                                android:layout_height=\"wrap_content\"\n                                android:layout_weight=\"1\"\n                                android:text=\"Opacity\"\n                                android:textColor=\"@color/se_text\"\n                                android:textSize=\"13sp\" />\n\n                            <TextView\n                                android:id=\"@+id/tv_overlay_alpha_val\"\n                                android:layout_width=\"wrap_content\"\n                                android:layout_height=\"wrap_content\"\n                                android:text=\"95%\"\n                                android:textColor=\"@color/se_cyan\"\n                                android:textSize=\"12sp\"\n                                android:textStyle=\"bold\" />\n                        </LinearLayout>\n\n                        <SeekBar\n                            android:id=\"@+id/sb_overlay_alpha\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:max=\"60\"\n                            android:progress=\"55\"\n                            android:progressTint=\"@color/se_cyan\"\n                            android:thumbTint=\"@color/se_cyan\" />\n                    </LinearLayout>\n                </LinearLayout>\n\n                <!-- TAB 4: DEVICE & COMPAT -->\n                <LinearLayout\n                    android:id=\"@+id/tab_device\"\n                    android:layout_width=\"match_parent\"\n                    android:layout_height=\"wrap_content\"\n                    android:orientation=\"vertical\"\n                    android:visibility=\"gone\">\n\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"16dp\"\n                        android:layout_marginBottom=\"12dp\">\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"DEVICE &amp; AUDIO HARDWARE\"\n                            android:textColor=\"@color/se_cyan\"\n                            android:textSize=\"12sp\"\n                            android:textStyle=\"bold\"\n                            android:letterSpacing=\"0.06\" />\n\n                        <TextView\n                            android:id=\"@+id/tv_device_info\"\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"Detecting device...\"\n                            android:textColor=\"@color/se_text\"\n                            android:textSize=\"14sp\"\n                            android:textStyle=\"bold\"\n                            android:layout_marginTop=\"6dp\" />\n\n                        <TextView\n                            android:id=\"@+id/tv_compat\"\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"Checking AEC, NS, AGC &amp; EQ...\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"12sp\"\n                            android:lineSpacingExtra=\"5dp\"\n                            android:layout_marginTop=\"10dp\" />\n                    </LinearLayout>\n\n                    <LinearLayout\n                        android:layout_width=\"match_parent\"\n                        android:layout_height=\"wrap_content\"\n                        android:background=\"@drawable/bg_card\"\n                        android:orientation=\"vertical\"\n                        android:padding=\"16dp\">\n\n                        <TextView\n                            android:layout_width=\"wrap_content\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"PRIVACY &amp; PERFORMANCE\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"11sp\"\n                            android:textStyle=\"bold\"\n                            android:letterSpacing=\"0.06\" />\n\n                        <TextView\n                            android:layout_width=\"match_parent\"\n                            android:layout_height=\"wrap_content\"\n                            android:text=\"\u2022 100% offline native Kotlin engine (no browser, no ads)\\n\u2022 Zero voice recordings saved to disk\\n\u2022 Zero INTERNET permission required\\n\u2022 Note: Android blocks third-party apps from rewriting another game's private mic stream directly; use the live DSP engine &amp; overlay alongside your game/voice chat.\"\n                            android:textColor=\"@color/se_muted\"\n                            android:textSize=\"12sp\"\n                            android:lineSpacingExtra=\"4dp\"\n                            android:layout_marginTop=\"8dp\" />\n                    </LinearLayout>\n                </LinearLayout>\n            </FrameLayout>\n        </ScrollView>\n\n        <!-- Bottom Navigation Bar -->\n        <View\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"1dp\"\n            android:background=\"#331E293B\" />\n\n        <LinearLayout\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"56dp\"\n            android:orientation=\"horizontal\"\n            android:background=\"#EE05080F\">\n\n            <TextView\n                android:id=\"@+id/nav_voice\"\n                android:layout_width=\"0dp\"\n                android:layout_height=\"match_parent\"\n                android:layout_weight=\"1\"\n                android:gravity=\"center\"\n                android:text=\"VOICE\"\n                android:textColor=\"@color/se_cyan\"\n                android:textSize=\"11sp\"\n                android:textStyle=\"bold\"\n                android:letterSpacing=\"0.06\" />\n\n            <TextView\n                android:id=\"@+id/nav_audio\"\n                android:layout_width=\"0dp\"\n                android:layout_height=\"match_parent\"\n                android:layout_weight=\"1\"\n                android:gravity=\"center\"\n                android:text=\"AUDIO\"\n                android:textColor=\"@color/se_muted\"\n                android:textSize=\"11sp\"\n                android:textStyle=\"bold\"\n                android:letterSpacing=\"0.06\" />\n\n            <TextView\n                android:id=\"@+id/nav_overlay\"\n                android:layout_width=\"0dp\"\n                android:layout_height=\"match_parent\"\n                android:layout_weight=\"1\"\n                android:gravity=\"center\"\n                android:text=\"OVERLAY\"\n                android:textColor=\"@color/se_muted\"\n                android:textSize=\"11sp\"\n                android:textStyle=\"bold\"\n                android:letterSpacing=\"0.06\" />\n\n            <TextView\n                android:id=\"@+id/nav_device\"\n                android:layout_width=\"0dp\"\n                android:layout_height=\"match_parent\"\n                android:layout_weight=\"1\"\n                android:gravity=\"center\"\n                android:text=\"DEVICE\"\n                android:textColor=\"@color/se_muted\"\n                android:textSize=\"11sp\"\n                android:textStyle=\"bold\"\n                android:letterSpacing=\"0.06\" />\n        </LinearLayout>\n    </LinearLayout>\n</FrameLayout>\n",
+  },
+  {
+    path: "app/src/main/res/layout/view_floating_overlay.xml",
+    filename: "view_floating_overlay.xml",
+    language: "xml",
+    summary: "Upgraded floating overlay with live MIC / NS / AEC / Close buttons.",
+    content: "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LinearLayout xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:id=\"@+id/overlay_root\"\n    android:layout_width=\"wrap_content\"\n    android:layout_height=\"wrap_content\"\n    android:orientation=\"horizontal\"\n    android:gravity=\"center_vertical\"\n    android:background=\"@drawable/bg_overlay_pill\"\n    android:padding=\"4dp\">\n\n    <ImageButton\n        android:id=\"@+id/btn_overlay_handle\"\n        android:layout_width=\"44dp\"\n        android:layout_height=\"44dp\"\n        android:padding=\"2dp\"\n        android:src=\"@drawable/ic_sonic_emblem\"\n        android:scaleType=\"centerCrop\"\n        android:background=\"@drawable/bg_overlay_ring\"\n        android:contentDescription=\"SONIC EDGE Overlay\" />\n\n    <LinearLayout\n        android:id=\"@+id/overlay_expanded_panel\"\n        android:layout_width=\"wrap_content\"\n        android:layout_height=\"wrap_content\"\n        android:orientation=\"horizontal\"\n        android:gravity=\"center_vertical\"\n        android:visibility=\"gone\"\n        android:paddingStart=\"6dp\"\n        android:paddingEnd=\"4dp\">\n\n        <TextView\n            android:id=\"@+id/btn_overlay_mute\"\n            android:layout_width=\"wrap_content\"\n            android:layout_height=\"34dp\"\n            android:minWidth=\"46dp\"\n            android:gravity=\"center\"\n            android:paddingHorizontal=\"8dp\"\n            android:text=\"MIC\"\n            android:textColor=\"@color/se_cyan_dark\"\n            android:textSize=\"10sp\"\n            android:textStyle=\"bold\"\n            android:background=\"@drawable/bg_btn_cyan\" />\n\n        <TextView\n            android:id=\"@+id/btn_overlay_ns\"\n            android:layout_width=\"wrap_content\"\n            android:layout_height=\"34dp\"\n            android:minWidth=\"38dp\"\n            android:layout_marginStart=\"4dp\"\n            android:gravity=\"center\"\n            android:paddingHorizontal=\"8dp\"\n            android:text=\"NS\"\n            android:textColor=\"@color/se_cyan\"\n            android:textSize=\"10sp\"\n            android:textStyle=\"bold\"\n            android:background=\"@drawable/bg_btn_dark\" />\n\n        <TextView\n            android:id=\"@+id/btn_overlay_aec\"\n            android:layout_width=\"wrap_content\"\n            android:layout_height=\"34dp\"\n            android:minWidth=\"42dp\"\n            android:layout_marginStart=\"4dp\"\n            android:gravity=\"center\"\n            android:paddingHorizontal=\"8dp\"\n            android:text=\"AEC\"\n            android:textColor=\"@color/se_cyan\"\n            android:textSize=\"10sp\"\n            android:textStyle=\"bold\"\n            android:background=\"@drawable/bg_btn_dark\" />\n\n        <TextView\n            android:id=\"@+id/btn_overlay_close\"\n            android:layout_width=\"32dp\"\n            android:layout_height=\"34dp\"\n            android:layout_marginStart=\"4dp\"\n            android:gravity=\"center\"\n            android:text=\"\u2715\"\n            android:textColor=\"@color/se_muted\"\n            android:textSize=\"13sp\"\n            android:textStyle=\"bold\"\n            android:background=\"@drawable/bg_btn_dark\" />\n    </LinearLayout>\n</LinearLayout>\n",
+  },
+  {
+    path: "app/src/main/java/com/sonicedge/voice/MainActivity.kt",
+    filename: "MainActivity.kt",
+    language: "kotlin",
+    summary: "v2.0 4-tab native Activity with presets, filters, EQ, noise gate, chime & overlay controls.",
+    content: "package com.sonicedge.voice\n\nimport android.Manifest\nimport android.content.Intent\nimport android.content.pm.PackageManager\nimport android.net.Uri\nimport android.os.Build\nimport android.os.Bundle\nimport android.os.Handler\nimport android.os.Looper\nimport android.provider.Settings\nimport android.view.View\nimport android.view.animation.AlphaAnimation\nimport android.view.animation.Animation\nimport android.widget.ImageView\nimport android.widget.ProgressBar\nimport android.widget.SeekBar\nimport android.widget.Switch\nimport android.widget.TextView\nimport androidx.appcompat.app.AppCompatActivity\nimport androidx.core.app.ActivityCompat\nimport androidx.core.content.ContextCompat\nimport com.sonicedge.voice.audio.SonicAudioEngine\nimport com.sonicedge.voice.audio.SonicAudioService\nimport com.sonicedge.voice.audio.SonicConfig\nimport com.sonicedge.voice.audio.SonicState\nimport com.sonicedge.voice.compat.DeviceCompatChecker\nimport com.sonicedge.voice.overlay.FloatingOverlayService\n\nclass MainActivity : AppCompatActivity() {\n\n    private val mainHandler = Handler(Looper.getMainLooper())\n    private lateinit var probeEngine: SonicAudioEngine\n    private var suppressControls = false\n\n    private lateinit var ivHeroBg: ImageView\n    private lateinit var tvHeaderStatus: TextView\n    private lateinit var btnFxToggle: TextView\n    private lateinit var tvStatus: TextView\n    private lateinit var tvLevel: TextView\n    private lateinit var tvSpeakingBadge: TextView\n    private lateinit var pbLevel: ProgressBar\n    private lateinit var btnToggleMic: TextView\n    private lateinit var btnQuickMute: TextView\n    private lateinit var btnQuickOverlay: TextView\n    private lateinit var tvPresetDesc: TextView\n    private lateinit var swNs: Switch\n    private lateinit var swAec: Switch\n    private lateinit var swAgc: Switch\n    private lateinit var sbBass: SeekBar\n    private lateinit var sbMid: SeekBar\n    private lateinit var sbTreble: SeekBar\n    private lateinit var sbGate: SeekBar\n    private lateinit var tvBassVal: TextView\n    private lateinit var tvMidVal: TextView\n    private lateinit var tvTrebleVal: TextView\n    private lateinit var tvGateVal: TextView\n    private lateinit var tvOverlayPerm: TextView\n    private lateinit var btnToggleOverlay: TextView\n    private lateinit var sbOverlaySize: SeekBar\n    private lateinit var sbOverlayAlpha: SeekBar\n    private lateinit var tvOverlaySizeVal: TextView\n    private lateinit var tvOverlayAlphaVal: TextView\n\n    private val presetViews by lazy {\n        mapOf(\n            \"tournament\" to findViewById<TextView>(R.id.preset_tournament),\n            \"headphone\" to findViewById<TextView>(R.id.preset_headphone),\n            \"lowcpu\" to findViewById<TextView>(R.id.preset_lowcpu),\n            \"voice\" to findViewById<TextView>(R.id.preset_voice),\n            \"balanced\" to findViewById<TextView>(R.id.preset_balanced)\n        )\n    }\n\n    private val stateListener: (SonicConfig) -> Unit = { cfg ->\n        mainHandler.post { renderState(cfg) }\n    }\n\n    override fun onCreate(savedInstanceState: Bundle?) {\n        super.onCreate(savedInstanceState)\n        SonicState.loadPrefs(this)\n        setContentView(R.layout.activity_main)\n\n        probeEngine = SonicAudioEngine(this)\n        bindViews()\n        setupTabs()\n        setupControls()\n        populateDeviceReport()\n\n        SonicState.addListener(stateListener)\n    }\n\n    override fun onResume() {\n        super.onResume()\n        updateOverlayPermissionText()\n    }\n\n    private fun bindViews() {\n        ivHeroBg = findViewById(R.id.iv_hero_bg)\n        tvHeaderStatus = findViewById(R.id.tv_header_status)\n        btnFxToggle = findViewById(R.id.btn_fx_toggle)\n        tvStatus = findViewById(R.id.tv_status)\n        tvLevel = findViewById(R.id.tv_level)\n        tvSpeakingBadge = findViewById(R.id.tv_speaking_badge)\n        pbLevel = findViewById(R.id.pb_level)\n        btnToggleMic = findViewById(R.id.btn_toggle_mic)\n        btnQuickMute = findViewById(R.id.btn_quick_mute)\n        btnQuickOverlay = findViewById(R.id.btn_quick_overlay)\n        tvPresetDesc = findViewById(R.id.tv_preset_desc)\n        swNs = findViewById(R.id.sw_ns)\n        swAec = findViewById(R.id.sw_aec)\n        swAgc = findViewById(R.id.sw_agc)\n        sbBass = findViewById(R.id.sb_bass)\n        sbMid = findViewById(R.id.sb_mid)\n        sbTreble = findViewById(R.id.sb_treble)\n        sbGate = findViewById(R.id.sb_gate)\n        tvBassVal = findViewById(R.id.tv_bass_val)\n        tvMidVal = findViewById(R.id.tv_mid_val)\n        tvTrebleVal = findViewById(R.id.tv_treble_val)\n        tvGateVal = findViewById(R.id.tv_gate_val)\n        tvOverlayPerm = findViewById(R.id.tv_overlay_perm)\n        btnToggleOverlay = findViewById(R.id.btn_toggle_overlay)\n        sbOverlaySize = findViewById(R.id.sb_overlay_size)\n        sbOverlayAlpha = findViewById(R.id.sb_overlay_alpha)\n        tvOverlaySizeVal = findViewById(R.id.tv_overlay_size_val)\n        tvOverlayAlphaVal = findViewById(R.id.tv_overlay_alpha_val)\n    }\n\n    private fun setupTabs() {\n        val tabs = listOf(\n            findViewById<TextView>(R.id.nav_voice) to findViewById<View>(R.id.tab_voice),\n            findViewById<TextView>(R.id.nav_audio) to findViewById<View>(R.id.tab_audio),\n            findViewById<TextView>(R.id.nav_overlay) to findViewById<View>(R.id.tab_overlay),\n            findViewById<TextView>(R.id.nav_device) to findViewById<View>(R.id.tab_device)\n        )\n        tabs.forEach { (navBtn, panel) ->\n            navBtn.setOnClickListener {\n                tabs.forEach { (b, p) ->\n                    val active = p === panel\n                    p.visibility = if (active) View.VISIBLE else View.GONE\n                    b.setTextColor(\n                        ContextCompat.getColor(\n                            this,\n                            if (active) R.color.se_cyan else R.color.se_muted\n                        )\n                    )\n                }\n            }\n        }\n    }\n\n    private fun setupControls() {\n        btnFxToggle.setOnClickListener {\n            SonicState.update(this, persist = true) { it.copy(fxEnabled = !it.fxEnabled) }\n        }\n\n        btnToggleMic.setOnClickListener {\n            if (!SonicState.current.running) {\n                val needed = mutableListOf<String>()\n                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)\n                    != PackageManager.PERMISSION_GRANTED\n                ) {\n                    needed.add(Manifest.permission.RECORD_AUDIO)\n                }\n                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&\n                    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)\n                    != PackageManager.PERMISSION_GRANTED\n                ) {\n                    needed.add(Manifest.permission.POST_NOTIFICATIONS)\n                }\n                if (needed.isNotEmpty()) {\n                    ActivityCompat.requestPermissions(this, needed.toTypedArray(), 101)\n                    return@setOnClickListener\n                }\n                val startIntent = Intent(this, SonicAudioService::class.java).apply {\n                    action = SonicAudioService.ACTION_START\n                }\n                ContextCompat.startForegroundService(this, startIntent)\n            } else {\n                val stopIntent = Intent(this, SonicAudioService::class.java).apply {\n                    action = SonicAudioService.ACTION_STOP\n                }\n                startService(stopIntent)\n            }\n        }\n\n        btnQuickMute.setOnClickListener {\n            SonicState.update { it.copy(muted = !it.muted) }\n        }\n\n        val overlayClick = View.OnClickListener {\n            if (!Settings.canDrawOverlays(this)) {\n                startActivity(\n                    Intent(\n                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,\n                        Uri.parse(\"package:$packageName\")\n                    )\n                )\n                return@OnClickListener\n            }\n            val intent = Intent(this, FloatingOverlayService::class.java)\n            if (!SonicState.current.overlayActive) {\n                startService(intent)\n            } else {\n                stopService(intent)\n            }\n        }\n        btnToggleOverlay.setOnClickListener(overlayClick)\n        btnQuickOverlay.setOnClickListener(overlayClick)\n\n        findViewById<TextView>(R.id.btn_reset_overlay_pos).setOnClickListener {\n            if (SonicState.current.overlayActive) {\n                startService(\n                    Intent(this, FloatingOverlayService::class.java).apply {\n                        action = FloatingOverlayService.ACTION_RESET_POS\n                    }\n                )\n            } else {\n                getSharedPreferences(\"sonic_edge_overlay\", MODE_PRIVATE).edit()\n                    .putInt(\"overlay_x\", 24)\n                    .putInt(\"overlay_y\", 220)\n                    .apply()\n            }\n        }\n\n        presetViews.forEach { (id, view) ->\n            view.setOnClickListener { applyPreset(id) }\n        }\n\n        swNs.setOnCheckedChangeListener { _, checked ->\n            if (!suppressControls) {\n                SonicState.update(this, persist = true) { it.copy(nsEnabled = checked) }\n            }\n        }\n        swAec.setOnCheckedChangeListener { _, checked ->\n            if (!suppressControls) {\n                SonicState.update(this, persist = true) { it.copy(aecEnabled = checked) }\n            }\n        }\n        swAgc.setOnCheckedChangeListener { _, checked ->\n            if (!suppressControls) {\n                SonicState.update(this, persist = true) { it.copy(agcEnabled = checked) }\n            }\n        }\n\n        val eqListener = object : SeekBar.OnSeekBarChangeListener {\n            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {\n                if (!fromUser || suppressControls) return\n                val db = progress - 12\n                SonicState.update(this@MainActivity, persist = true) { cfg ->\n                    when (sb?.id) {\n                        R.id.sb_bass -> cfg.copy(bassDb = db, presetId = \"custom\")\n                        R.id.sb_mid -> cfg.copy(midDb = db, presetId = \"custom\")\n                        R.id.sb_treble -> cfg.copy(trebleDb = db, presetId = \"custom\")\n                        else -> cfg\n                    }\n                }\n            }\n            override fun onStartTrackingTouch(sb: SeekBar?) {}\n            override fun onStopTrackingTouch(sb: SeekBar?) {}\n        }\n        sbBass.setOnSeekBarChangeListener(eqListener)\n        sbMid.setOnSeekBarChangeListener(eqListener)\n        sbTreble.setOnSeekBarChangeListener(eqListener)\n\n        sbGate.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {\n            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {\n                if (!fromUser || suppressControls) return\n                val threshold = -60 + progress\n                SonicState.update(this@MainActivity, persist = true) { it.copy(gateThresholdDb = threshold) }\n            }\n            override fun onStartTrackingTouch(sb: SeekBar?) {}\n            override fun onStopTrackingTouch(sb: SeekBar?) {}\n        })\n\n        findViewById<TextView>(R.id.btn_reset_eq).setOnClickListener {\n            SonicState.update(this, persist = true) {\n                it.copy(bassDb = 0, midDb = 0, trebleDb = 0, presetId = \"balanced\")\n            }\n        }\n\n        findViewById<TextView>(R.id.btn_test_tone).setOnClickListener {\n            probeEngine.playTestChime()\n        }\n\n        sbOverlaySize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {\n            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {\n                if (!fromUser || suppressControls) return\n                SonicState.update(this@MainActivity, persist = true) { it.copy(overlaySizeDp = 34 + progress) }\n            }\n            override fun onStartTrackingTouch(sb: SeekBar?) {}\n            override fun onStopTrackingTouch(sb: SeekBar?) {}\n        })\n\n        sbOverlayAlpha.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {\n            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {\n                if (!fromUser || suppressControls) return\n                SonicState.update(this@MainActivity, persist = true) { it.copy(overlayAlphaPct = 40 + progress) }\n            }\n            override fun onStartTrackingTouch(sb: SeekBar?) {}\n            override fun onStopTrackingTouch(sb: SeekBar?) {}\n        })\n    }\n\n    private fun applyPreset(id: String) {\n        SonicState.update(this, persist = true) { cfg ->\n            when (id) {\n                \"tournament\" -> cfg.copy(presetId = id, nsEnabled = true, aecEnabled = true, agcEnabled = true, bassDb = -2, midDb = 3, trebleDb = 4, gateThresholdDb = -40)\n                \"headphone\" -> cfg.copy(presetId = id, nsEnabled = true, aecEnabled = false, agcEnabled = true, bassDb = 2, midDb = 2, trebleDb = 3, gateThresholdDb = -45)\n                \"lowcpu\" -> cfg.copy(presetId = id, nsEnabled = true, aecEnabled = false, agcEnabled = false, bassDb = 0, midDb = 0, trebleDb = 0, gateThresholdDb = -38)\n                \"voice\" -> cfg.copy(presetId = id, nsEnabled = true, aecEnabled = true, agcEnabled = true, bassDb = -4, midDb = 5, trebleDb = 2, gateThresholdDb = -36)\n                else -> cfg.copy(presetId = \"balanced\", nsEnabled = true, aecEnabled = true, agcEnabled = true, bassDb = 0, midDb = 0, trebleDb = 0, gateThresholdDb = -44)\n            }\n        }\n    }\n\n    private fun renderState(cfg: SonicConfig) {\n        suppressControls = true\n        try {\n            // Hero FX breathing animation\n            btnFxToggle.text = if (cfg.fxEnabled) \"FX ON\" else \"FX OFF\"\n            btnFxToggle.setTextColor(\n                ContextCompat.getColor(this, if (cfg.fxEnabled) R.color.se_cyan else R.color.se_muted)\n            )\n            if (cfg.fxEnabled && ivHeroBg.animation == null) {\n                val pulse = AlphaAnimation(0.32f, 0.52f).apply {\n                    duration = 3800L\n                    repeatMode = Animation.REVERSE\n                    repeatCount = Animation.INFINITE\n                }\n                ivHeroBg.startAnimation(pulse)\n            } else if (!cfg.fxEnabled && ivHeroBg.animation != null) {\n                ivHeroBg.clearAnimation()\n                ivHeroBg.alpha = 0.25f\n            }\n\n            // Header & Mic status\n            tvHeaderStatus.text = when {\n                cfg.lastError != null -> \"Error \u00b7 Tap Start\"\n                cfg.running && cfg.muted -> \"Mic Active \u00b7 MUTED\"\n                cfg.running -> \"Mic Live \u00b7 AEC/NS/EQ On\"\n                else -> \"v2.0 \u00b7 Native DSP Ready\"\n            }\n\n            tvStatus.text = when {\n                cfg.lastError != null -> cfg.lastError\n                cfg.running && cfg.muted -> \"Microphone Muted\"\n                cfg.running -> \"Voice Engine Active\"\n                else -> \"Mic Standby \u00b7 Ready\"\n            }\n            tvStatus.setTextColor(\n                ContextCompat.getColor(\n                    this,\n                    when {\n                        cfg.lastError != null || cfg.muted -> R.color.se_red\n                        cfg.running -> R.color.se_green\n                        else -> R.color.se_cyan\n                    }\n                )\n            )\n\n            val gateText = when {\n                !cfg.running -> \"Standby\"\n                cfg.muted -> \"Muted\"\n                cfg.speaking -> \"Gate Open\"\n                else -> \"Gate Closed\"\n            }\n            tvLevel.text = \"Input: ${\"%.1f\".format(cfg.levelDb)} dBFS \u00b7 $gateText\"\n            pbLevel.progress = (cfg.levelDb + 60.0).toInt().coerceIn(0, 60)\n\n            tvSpeakingBadge.text = when {\n                cfg.muted -> \"MUTED\"\n                cfg.speaking -> \"LIVE\"\n                else -> \"IDLE\"\n            }\n            tvSpeakingBadge.setBackgroundResource(\n                when {\n                    cfg.muted -> R.drawable.bg_btn_danger\n                    cfg.speaking -> R.drawable.bg_btn_cyan\n                    else -> R.drawable.bg_btn_dark\n                }\n            )\n            tvSpeakingBadge.setTextColor(\n                ContextCompat.getColor(\n                    this,\n                    when {\n                        cfg.muted -> R.color.se_red\n                        cfg.speaking -> R.color.se_cyan_dark\n                        else -> R.color.se_muted\n                    }\n                )\n            )\n\n            btnToggleMic.text = if (cfg.running) \"STOP MIC ENGINE\" else \"START MIC ENGINE\"\n            btnToggleMic.setBackgroundResource(\n                if (cfg.running) R.drawable.bg_btn_danger else R.drawable.bg_btn_cyan\n            )\n            btnToggleMic.setTextColor(\n                ContextCompat.getColor(\n                    this,\n                    if (cfg.running) R.color.se_red else R.color.se_cyan_dark\n                )\n            )\n\n            btnQuickMute.text = if (cfg.muted) \"UNMUTE\" else \"MUTE\"\n            btnQuickMute.setBackgroundResource(\n                if (cfg.muted) R.drawable.bg_btn_danger else R.drawable.bg_btn_dark\n            )\n            btnQuickMute.setTextColor(\n                ContextCompat.getColor(\n                    this,\n                    if (cfg.muted) R.color.se_red else R.color.se_text\n                )\n            )\n\n            // Presets\n            presetViews.forEach { (id, view) ->\n                val active = id == cfg.presetId\n                view.setBackgroundResource(if (active) R.drawable.bg_btn_cyan else R.drawable.bg_btn_dark)\n                view.setTextColor(\n                    ContextCompat.getColor(\n                        this,\n                        if (active) R.color.se_cyan_dark else R.color.se_text\n                    )\n                )\n            }\n            tvPresetDesc.text = when (cfg.presetId) {\n                \"tournament\" -> \"Max noise cancel, echo reduction & footstep treble clarity.\"\n                \"headphone\" -> \"Warm punchy headset curve with echo cancel relaxed.\"\n                \"lowcpu\" -> \"Minimal DSP load for peak FPS & cool battery.\"\n                \"voice\" -> \"Boosts teammate speech frequencies, cuts rumble.\"\n                \"balanced\" -> \"Flat neutral EQ with standard mic cleanup.\"\n                else -> \"Custom tuned EQ & filter settings saved.\"\n            }\n\n            // Switches & Sliders\n            swNs.isChecked = cfg.nsEnabled\n            swAec.isChecked = cfg.aecEnabled\n            swAgc.isChecked = cfg.agcEnabled\n\n            sbBass.progress = (cfg.bassDb + 12).coerceIn(0, 24)\n            sbMid.progress = (cfg.midDb + 12).coerceIn(0, 24)\n            sbTreble.progress = (cfg.trebleDb + 12).coerceIn(0, 24)\n            sbGate.progress = (cfg.gateThresholdDb + 60).coerceIn(0, 40)\n\n            tvBassVal.text = formatDb(cfg.bassDb)\n            tvMidVal.text = formatDb(cfg.midDb)\n            tvTrebleVal.text = formatDb(cfg.trebleDb)\n            tvGateVal.text = \"${cfg.gateThresholdDb} dB\"\n\n            // Overlay Controls\n            btnToggleOverlay.text = if (cfg.overlayActive) \"HIDE FLOATING OVERLAY\" else \"LAUNCH FLOATING OVERLAY\"\n            btnToggleOverlay.setBackgroundResource(\n                if (cfg.overlayActive) R.drawable.bg_btn_danger else R.drawable.bg_btn_cyan\n            )\n            btnToggleOverlay.setTextColor(\n                ContextCompat.getColor(\n                    this,\n                    if (cfg.overlayActive) R.color.se_red else R.color.se_cyan_dark\n                )\n            )\n            btnQuickOverlay.text = if (cfg.overlayActive) \"HIDE FLOATING OVERLAY\" else \"LAUNCH FLOATING OVERLAY OVER GAMES\"\n\n            sbOverlaySize.progress = (cfg.overlaySizeDp - 34).coerceIn(0, 28)\n            sbOverlayAlpha.progress = (cfg.overlayAlphaPct - 40).coerceIn(0, 60)\n            tvOverlaySizeVal.text = \"${cfg.overlaySizeDp} dp\"\n            tvOverlayAlphaVal.text = \"${cfg.overlayAlphaPct}%\"\n        } finally {\n            suppressControls = false\n        }\n    }\n\n    private fun updateOverlayPermissionText() {\n        val allowed = Settings.canDrawOverlays(this)\n        tvOverlayPerm.text = if (allowed) {\n            \"Permission granted \u00b7 Ready to float over games\"\n        } else {\n            \"Tap Launch below to allow 'Display over other apps'\"\n        }\n        tvOverlayPerm.setTextColor(\n            ContextCompat.getColor(this, if (allowed) R.color.se_green else R.color.se_amber)\n        )\n    }\n\n    private fun populateDeviceReport() {\n        val report = DeviceCompatChecker.inspect(this)\n        val caps = probeEngine.checkCapabilities()\n        findViewById<TextView>(R.id.tv_device_info).text =\n            \"${report.manufacturer} ${report.model} \u00b7 Android ${report.androidVersion}\"\n        findViewById<TextView>(R.id.tv_compat).text = buildString {\n            appendLine(\"Echo Canceler (AEC): ${if (caps.echoCancelerAvailable) \"Supported \u2713\" else \"Unavailable\"}\")\n            appendLine(\"Noise Suppressor (NS): ${if (caps.noiseSuppressorAvailable) \"Supported \u2713\" else \"Unavailable\"}\")\n            appendLine(\"Auto Gain Control (AGC): ${if (caps.autoGainControlAvailable) \"Supported \u2713\" else \"Unavailable\"}\")\n            appendLine(\"Hardware Equalizer: ${if (caps.equalizerAvailable) \"Supported \u2713\" else \"Unavailable\"}\")\n            appendLine(\"Audio Outputs: ${report.connectedOutputs.joinToString(\", \").ifBlank { \"Default\" }}\")\n            appendLine()\n            append(report.oemGuidance)\n        }\n        findViewById<TextView>(R.id.tv_eq_status).text = if (caps.equalizerAvailable) {\n            \"Hardware Equalizer supported on this phone \u2713\"\n        } else {\n            \"System EQ unavailable on this device HAL\"\n        }\n    }\n\n    private fun formatDb(db: Int): String = if (db > 0) \"+$db dB\" else \"$db dB\"\n\n    override fun onDestroy() {\n        SonicState.removeListener(stateListener)\n        probeEngine.stop()\n        super.onDestroy()\n    }\n}\n",
+  },
+  {
+    path: "app/src/main/java/com/sonicedge/voice/audio/SonicState.kt",
+    filename: "SonicState.kt",
+    language: "kotlin",
+    summary: "Shared thread-safe state bus & SharedPreferences persistence.",
+    content: "package com.sonicedge.voice.audio\n\nimport android.content.Context\nimport java.util.concurrent.CopyOnWriteArraySet\n\ndata class SonicConfig(\n    val running: Boolean = false,\n    val muted: Boolean = false,\n    val nsEnabled: Boolean = true,\n    val aecEnabled: Boolean = true,\n    val agcEnabled: Boolean = true,\n    val bassDb: Int = -2,\n    val midDb: Int = 3,\n    val trebleDb: Int = 4,\n    val gateThresholdDb: Int = -42,\n    val presetId: String = \"tournament\",\n    val fxEnabled: Boolean = true,\n    val overlayActive: Boolean = false,\n    val overlaySizeDp: Int = 44,\n    val overlayAlphaPct: Int = 95,\n    val levelDb: Double = -60.0,\n    val speaking: Boolean = false,\n    val lastError: String? = null\n)\n\nobject SonicState {\n    private const val PREFS = \"sonic_edge_prefs\"\n    private val listeners = CopyOnWriteArraySet<(SonicConfig) -> Unit>()\n\n    @Volatile\n    var current: SonicConfig = SonicConfig()\n        private set\n\n    fun loadPrefs(context: Context) {\n        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)\n        current = current.copy(\n            nsEnabled = p.getBoolean(\"ns\", true),\n            aecEnabled = p.getBoolean(\"aec\", true),\n            agcEnabled = p.getBoolean(\"agc\", true),\n            bassDb = p.getInt(\"bass\", -2).coerceIn(-12, 12),\n            midDb = p.getInt(\"mid\", 3).coerceIn(-12, 12),\n            trebleDb = p.getInt(\"treble\", 4).coerceIn(-12, 12),\n            gateThresholdDb = p.getInt(\"gate\", -42).coerceIn(-60, -20),\n            presetId = p.getString(\"preset\", \"tournament\") ?: \"tournament\",\n            fxEnabled = p.getBoolean(\"fx\", true),\n            overlaySizeDp = p.getInt(\"ov_size\", 44).coerceIn(34, 62),\n            overlayAlphaPct = p.getInt(\"ov_alpha\", 95).coerceIn(40, 100)\n        )\n    }\n\n    fun update(context: Context? = null, persist: Boolean = false, transform: (SonicConfig) -> SonicConfig) {\n        val next = transform(current)\n        current = next\n        if (persist && context != null) {\n            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()\n                .putBoolean(\"ns\", next.nsEnabled)\n                .putBoolean(\"aec\", next.aecEnabled)\n                .putBoolean(\"agc\", next.agcEnabled)\n                .putInt(\"bass\", next.bassDb)\n                .putInt(\"mid\", next.midDb)\n                .putInt(\"treble\", next.trebleDb)\n                .putInt(\"gate\", next.gateThresholdDb)\n                .putString(\"preset\", next.presetId)\n                .putBoolean(\"fx\", next.fxEnabled)\n                .putInt(\"ov_size\", next.overlaySizeDp)\n                .putInt(\"ov_alpha\", next.overlayAlphaPct)\n                .apply()\n        }\n        for (l in listeners) {\n            l(next)\n        }\n    }\n\n    fun addListener(listener: (SonicConfig) -> Unit) {\n        listeners.add(listener)\n        listener(current)\n    }\n\n    fun removeListener(listener: (SonicConfig) -> Unit) {\n        listeners.remove(listener)\n    }\n}\n",
+  },
+  {
+    path: "app/src/main/java/com/sonicedge/voice/audio/SonicAudioEngine.kt",
+    filename: "SonicAudioEngine.kt",
+    language: "kotlin",
+    summary: "Live AEC/NS/AGC + 3-band hardware Equalizer + noise gate + test chime.",
+    content: "package com.sonicedge.voice.audio\n\nimport android.annotation.SuppressLint\nimport android.content.Context\nimport android.media.AudioAttributes\nimport android.media.AudioFocusRequest\nimport android.media.AudioFormat\nimport android.media.AudioManager\nimport android.media.AudioRecord\nimport android.media.AudioTrack\nimport android.media.MediaRecorder\nimport android.media.audiofx.AcousticEchoCanceler\nimport android.media.audiofx.AutomaticGainControl\nimport android.media.audiofx.Equalizer\nimport android.media.audiofx.NoiseSuppressor\nimport kotlin.concurrent.thread\nimport kotlin.math.PI\nimport kotlin.math.log10\nimport kotlin.math.sin\nimport kotlin.math.sqrt\n\ndata class EffectAvailability(\n    val echoCancelerAvailable: Boolean,\n    val noiseSuppressorAvailable: Boolean,\n    val autoGainControlAvailable: Boolean,\n    val equalizerAvailable: Boolean\n)\n\nclass SonicAudioEngine(private val context: Context) {\n\n    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager\n    private var audioRecord: AudioRecord? = null\n    private var aec: AcousticEchoCanceler? = null\n    private var ns: NoiseSuppressor? = null\n    private var agc: AutomaticGainControl? = null\n    private var equalizer: Equalizer? = null\n    private var captureThread: Thread? = null\n    private var focusRequest: AudioFocusRequest? = null\n\n    @Volatile\n    private var running = false\n\n    fun checkCapabilities(): EffectAvailability {\n        return EffectAvailability(\n            echoCancelerAvailable = AcousticEchoCanceler.isAvailable(),\n            noiseSuppressorAvailable = NoiseSuppressor.isAvailable(),\n            autoGainControlAvailable = AutomaticGainControl.isAvailable(),\n            equalizerAvailable = runCatching {\n                val eq = Equalizer(0, 0)\n                val ok = eq.numberOfBands > 0\n                eq.release()\n                ok\n            }.getOrDefault(false)\n        )\n    }\n\n    @SuppressLint(\"MissingPermission\")\n    fun startMicMonitor(onError: (String) -> Unit = {}) {\n        if (running) {\n            applyLiveEffects()\n            return\n        }\n\n        val sampleRate = 48000\n        val channelConfig = AudioFormat.CHANNEL_IN_MONO\n        val encoding = AudioFormat.ENCODING_PCM_16BIT\n        val minBuf = AudioRecord.getMinBufferSize(sampleRate, channelConfig, encoding)\n        if (minBuf <= 0) {\n            val msg = \"Unsupported AudioRecord config on this device.\"\n            SonicState.update { it.copy(running = false, speaking = false, lastError = msg) }\n            onError(msg)\n            return\n        }\n\n        requestAudioFocus()\n\n        val recorder = try {\n            AudioRecord(\n                MediaRecorder.AudioSource.VOICE_COMMUNICATION,\n                sampleRate,\n                channelConfig,\n                encoding,\n                minBuf * 2\n            )\n        } catch (t: Throwable) {\n            val msg = \"Mic failed to start: ${t.message}\"\n            SonicState.update { it.copy(running = false, speaking = false, lastError = msg) }\n            onError(msg)\n            return\n        }\n\n        if (recorder.state != AudioRecord.STATE_INITIALIZED) {\n            recorder.release()\n            val msg = \"AudioRecord could not initialize.\"\n            SonicState.update { it.copy(running = false, speaking = false, lastError = msg) }\n            onError(msg)\n            return\n        }\n\n        val sessionId = recorder.audioSessionId\n        runCatching {\n            if (AcousticEchoCanceler.isAvailable()) {\n                aec = AcousticEchoCanceler.create(sessionId)\n            }\n        }\n        runCatching {\n            if (NoiseSuppressor.isAvailable()) {\n                ns = NoiseSuppressor.create(sessionId)\n            }\n        }\n        runCatching {\n            if (AutomaticGainControl.isAvailable()) {\n                agc = AutomaticGainControl.create(sessionId)\n            }\n        }\n        runCatching {\n            equalizer = Equalizer(0, 0).apply { enabled = true }\n        }\n\n        audioRecord = recorder\n        running = true\n        applyLiveEffects()\n        applyEqualizer(\n            SonicState.current.bassDb,\n            SonicState.current.midDb,\n            SonicState.current.trebleDb\n        )\n\n        SonicState.update { it.copy(running = true, lastError = null) }\n        recorder.startRecording()\n\n        captureThread = thread(name = \"SonicEdge-Capture\", priority = Thread.NORM_PRIORITY) {\n            val buffer = ShortArray(minBuf)\n            var lastEmitMs = 0L\n            while (running) {\n                val read = recorder.read(buffer, 0, buffer.size)\n                if (read > 0) {\n                    val cfg = SonicState.current\n                    val now = System.currentTimeMillis()\n                    if (now - lastEmitMs < 65L) continue\n                    lastEmitMs = now\n\n                    if (cfg.muted) {\n                        SonicState.update { it.copy(levelDb = -60.0, speaking = false) }\n                        continue\n                    }\n\n                    var sum = 0.0\n                    for (i in 0 until read) {\n                        val norm = buffer[i] / 32768.0\n                        sum += norm * norm\n                    }\n                    val rms = sqrt(sum / read)\n                    val db = if (rms > 1e-5) (20.0 * log10(rms)).coerceIn(-60.0, 0.0) else -60.0\n                    val isSpeaking = db >= cfg.gateThresholdDb\n                    SonicState.update { it.copy(levelDb = db, speaking = isSpeaking) }\n                }\n            }\n        }\n    }\n\n    fun applyLiveEffects() {\n        val cfg = SonicState.current\n        runCatching { aec?.enabled = cfg.aecEnabled }\n        runCatching { ns?.enabled = cfg.nsEnabled }\n        runCatching { agc?.enabled = cfg.agcEnabled }\n    }\n\n    fun applyEqualizer(bassDb: Int, midDb: Int, trebleDb: Int) {\n        val eq = equalizer ?: runCatching {\n            Equalizer(0, 0).apply { enabled = true }.also { equalizer = it }\n        }.getOrNull() ?: return\n\n        runCatching {\n            val bands = eq.numberOfBands.toInt()\n            if (bands <= 0) return@runCatching\n            val minMb = eq.bandLevelRange[0].toInt()\n            val maxMb = eq.bandLevelRange[1].toInt()\n\n            for (i in 0 until bands) {\n                val ratio = if (bands == 1) 0.5f else i.toFloat() / (bands - 1).toFloat()\n                val targetDb = when {\n                    ratio < 0.34f -> bassDb\n                    ratio < 0.67f -> midDb\n                    else -> trebleDb\n                }\n                val targetMb = (targetDb * 100).coerceIn(minMb, maxMb).toShort()\n                eq.setBandLevel(i.toShort(), targetMb)\n            }\n        }\n    }\n\n    fun playTestChime() {\n        thread(name = \"SonicEdge-Chime\") {\n            runCatching {\n                val sr = 44100\n                val durationMs = 260\n                val totalSamples = (sr * durationMs) / 1000\n                val pcm = ShortArray(totalSamples)\n                for (i in 0 until totalSamples) {\n                    val t = i.toDouble() / sr\n                    val freq = if (i < totalSamples / 2) 523.25 else 783.99\n                    val env = when {\n                        i < 400 -> i / 400.0\n                        i > totalSamples - 1200 -> (totalSamples - i) / 1200.0\n                        else -> 1.0\n                    }.coerceIn(0.0, 1.0)\n                    pcm[i] = (sin(2.0 * PI * freq * t) * 0.28 * env * 32767.0).toInt().toShort()\n                }\n                val track = AudioTrack.Builder()\n                    .setAudioAttributes(\n                        AudioAttributes.Builder()\n                            .setUsage(AudioAttributes.USAGE_MEDIA)\n                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)\n                            .build()\n                    )\n                    .setAudioFormat(\n                        AudioFormat.Builder()\n                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)\n                            .setSampleRate(sr)\n                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)\n                            .build()\n                    )\n                    .setBufferSizeInBytes(pcm.size * 2)\n                    .setTransferMode(AudioTrack.MODE_STATIC)\n                    .build()\n\n                track.write(pcm, 0, pcm.size)\n                track.play()\n                Thread.sleep(durationMs + 80L)\n                track.stop()\n                track.release()\n            }\n        }\n    }\n\n    private fun requestAudioFocus() {\n        val attrs = AudioAttributes.Builder()\n            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)\n            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)\n            .build()\n        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)\n            .setAudioAttributes(attrs)\n            .setOnAudioFocusChangeListener { change ->\n                if (change == AudioManager.AUDIOFOCUS_LOSS) stop()\n            }\n            .build()\n        focusRequest = req\n        audioManager.requestAudioFocus(req)\n    }\n\n    fun stop() {\n        running = false\n        captureThread?.join(250)\n        captureThread = null\n        aec?.runCatching { release() }; aec = null\n        ns?.runCatching { release() }; ns = null\n        agc?.runCatching { release() }; agc = null\n        equalizer?.runCatching { release() }; equalizer = null\n        audioRecord?.runCatching {\n            if (recordingState == AudioRecord.RECORDSTATE_RECORDING) stop()\n            release()\n        }\n        audioRecord = null\n        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }\n        focusRequest = null\n        SonicState.update { it.copy(running = false, speaking = false, levelDb = -60.0) }\n    }\n}\n",
+  },
+  {
+    path: "app/src/main/java/com/sonicedge/voice/audio/SonicAudioService.kt",
+    filename: "SonicAudioService.kt",
+    language: "kotlin",
+    summary: "Foreground microphone service keeping filters active while gaming.",
+    content: "package com.sonicedge.voice.audio\n\nimport android.app.Notification\nimport android.app.NotificationChannel\nimport android.app.NotificationManager\nimport android.app.PendingIntent\nimport android.app.Service\nimport android.content.Intent\nimport android.content.pm.ServiceInfo\nimport android.os.Build\nimport android.os.IBinder\nimport androidx.core.app.NotificationCompat\nimport com.sonicedge.voice.MainActivity\nimport com.sonicedge.voice.R\n\nclass SonicAudioService : Service() {\n\n    companion object {\n        const val CHANNEL_ID = \"sonic_edge_voice_channel\"\n        const val NOTIF_ID = 1001\n        const val ACTION_START = \"com.sonicedge.voice.ACTION_START\"\n        const val ACTION_STOP = \"com.sonicedge.voice.ACTION_STOP\"\n        const val ACTION_APPLY = \"com.sonicedge.voice.ACTION_APPLY\"\n        const val ACTION_TEST_TONE = \"com.sonicedge.voice.ACTION_TEST_TONE\"\n    }\n\n    private lateinit var engine: SonicAudioEngine\n    private var lastAppliedKey: String = \"\"\n\n    private val stateListener: (SonicConfig) -> Unit = { cfg ->\n        if (cfg.running) {\n            val key = \"${cfg.nsEnabled}|${cfg.aecEnabled}|${cfg.agcEnabled}|${cfg.bassDb}|${cfg.midDb}|${cfg.trebleDb}\"\n            if (key != lastAppliedKey) {\n                lastAppliedKey = key\n                engine.applyLiveEffects()\n                engine.applyEqualizer(cfg.bassDb, cfg.midDb, cfg.trebleDb)\n            }\n        } else {\n            lastAppliedKey = \"\"\n        }\n    }\n\n    override fun onCreate() {\n        super.onCreate()\n        SonicState.loadPrefs(this)\n        engine = SonicAudioEngine(this)\n        createChannel()\n        SonicState.addListener(stateListener)\n    }\n\n    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {\n        when (intent?.action) {\n            ACTION_STOP -> {\n                engine.stop()\n                stopForeground(STOP_FOREGROUND_REMOVE)\n                stopSelf()\n                return START_NOT_STICKY\n            }\n            ACTION_APPLY -> {\n                engine.applyLiveEffects()\n                val cfg = SonicState.current\n                engine.applyEqualizer(cfg.bassDb, cfg.midDb, cfg.trebleDb)\n            }\n            ACTION_TEST_TONE -> {\n                engine.playTestChime()\n            }\n            else -> {\n                val notif = buildNotification()\n                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {\n                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)\n                } else {\n                    startForeground(NOTIF_ID, notif)\n                }\n                engine.startMicMonitor()\n            }\n        }\n        return START_STICKY\n    }\n\n    private fun createChannel() {\n        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {\n            val channel = NotificationChannel(\n                CHANNEL_ID,\n                getString(R.string.notif_channel_name),\n                NotificationManager.IMPORTANCE_LOW\n            ).apply {\n                setShowBadge(false)\n            }\n            val nm = getSystemService(NotificationManager::class.java)\n            nm.createNotificationChannel(channel)\n        }\n    }\n\n    private fun buildNotification(): Notification {\n        val openIntent = Intent(this, MainActivity::class.java)\n        val pi = PendingIntent.getActivity(\n            this,\n            0,\n            openIntent,\n            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE\n        )\n        return NotificationCompat.Builder(this, CHANNEL_ID)\n            .setContentTitle(\"SONIC EDGE Active\")\n            .setContentText(\"Gaming voice filters running (AEC + NS + EQ)\")\n            .setSmallIcon(R.drawable.ic_sonic_emblem)\n            .setContentIntent(pi)\n            .setOngoing(true)\n            .setSilent(true)\n            .build()\n    }\n\n    override fun onDestroy() {\n        SonicState.removeListener(stateListener)\n        engine.stop()\n        super.onDestroy()\n    }\n\n    override fun onBind(intent: Intent?): IBinder? = null\n}\n",
+  },
+  {
+    path: "app/src/main/java/com/sonicedge/voice/overlay/FloatingOverlayService.kt",
+    filename: "FloatingOverlayService.kt",
+    language: "kotlin",
+    summary: "Draggable system overlay with live MIC / NS / AEC / Close controls.",
+    content: "package com.sonicedge.voice.overlay\n\nimport android.app.Service\nimport android.content.Intent\nimport android.content.res.Configuration\nimport android.graphics.PixelFormat\nimport android.os.Handler\nimport android.os.IBinder\nimport android.os.Looper\nimport android.view.Gravity\nimport android.view.LayoutInflater\nimport android.view.MotionEvent\nimport android.view.View\nimport android.view.ViewConfiguration\nimport android.view.WindowManager\nimport android.widget.ImageButton\nimport android.widget.LinearLayout\nimport android.widget.TextView\nimport androidx.core.content.ContextCompat\nimport com.sonicedge.voice.R\nimport com.sonicedge.voice.audio.SonicConfig\nimport com.sonicedge.voice.audio.SonicState\nimport kotlin.math.abs\n\nclass FloatingOverlayService : Service() {\n\n    companion object {\n        const val ACTION_RESET_POS = \"com.sonicedge.voice.OVERLAY_RESET_POS\"\n    }\n\n    private val mainHandler = Handler(Looper.getMainLooper())\n    private lateinit var windowManager: WindowManager\n    private lateinit var overlayView: View\n    private lateinit var layoutParams: WindowManager.LayoutParams\n    private var handle: ImageButton? = null\n    private var expandedPanel: LinearLayout? = null\n    private var btnMute: TextView? = null\n    private var btnNs: TextView? = null\n    private var btnAec: TextView? = null\n    private var isExpanded = false\n\n    private val prefs by lazy { getSharedPreferences(\"sonic_edge_overlay\", MODE_PRIVATE) }\n\n    private val stateListener: (SonicConfig) -> Unit = { cfg ->\n        mainHandler.post { renderState(cfg) }\n    }\n\n    override fun onCreate() {\n        super.onCreate()\n        SonicState.loadPrefs(this)\n        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager\n        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop\n        overlayView = LayoutInflater.from(this).inflate(R.layout.view_floating_overlay, null)\n        handle = overlayView.findViewById(R.id.btn_overlay_handle)\n        expandedPanel = overlayView.findViewById(R.id.overlay_expanded_panel)\n        btnMute = overlayView.findViewById(R.id.btn_overlay_mute)\n        btnNs = overlayView.findViewById(R.id.btn_overlay_ns)\n        btnAec = overlayView.findViewById(R.id.btn_overlay_aec)\n\n        layoutParams = WindowManager.LayoutParams(\n            WindowManager.LayoutParams.WRAP_CONTENT,\n            WindowManager.LayoutParams.WRAP_CONTENT,\n            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,\n            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or\n                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,\n            PixelFormat.TRANSLUCENT\n        ).apply {\n            gravity = Gravity.TOP or Gravity.START\n            x = prefs.getInt(\"overlay_x\", 24)\n            y = prefs.getInt(\"overlay_y\", 220)\n        }\n\n        var initialX = 0\n        var initialY = 0\n        var downRawX = 0f\n        var downRawY = 0f\n        var dragged = false\n\n        handle?.setOnTouchListener { _, event ->\n            when (event.actionMasked) {\n                MotionEvent.ACTION_DOWN -> {\n                    initialX = layoutParams.x\n                    initialY = layoutParams.y\n                    downRawX = event.rawX\n                    downRawY = event.rawY\n                    dragged = false\n                    true\n                }\n                MotionEvent.ACTION_MOVE -> {\n                    val dx = event.rawX - downRawX\n                    val dy = event.rawY - downRawY\n                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) {\n                        dragged = true\n                        layoutParams.x = (initialX + dx.toInt()).coerceAtLeast(0)\n                        layoutParams.y = (initialY + dy.toInt()).coerceAtLeast(0)\n                        windowManager.updateViewLayout(overlayView, layoutParams)\n                    }\n                    true\n                }\n                MotionEvent.ACTION_UP -> {\n                    if (dragged) {\n                        prefs.edit()\n                            .putInt(\"overlay_x\", layoutParams.x)\n                            .putInt(\"overlay_y\", layoutParams.y)\n                            .apply()\n                    } else {\n                        isExpanded = !isExpanded\n                        expandedPanel?.visibility = if (isExpanded) View.VISIBLE else View.GONE\n                    }\n                    true\n                }\n                else -> false\n            }\n        }\n\n        btnMute?.setOnClickListener {\n            SonicState.update { it.copy(muted = !it.muted) }\n        }\n\n        btnNs?.setOnClickListener {\n            SonicState.update(this, persist = true) { it.copy(nsEnabled = !it.nsEnabled) }\n        }\n\n        btnAec?.setOnClickListener {\n            SonicState.update(this, persist = true) { it.copy(aecEnabled = !it.aecEnabled) }\n        }\n\n        overlayView.findViewById<TextView>(R.id.btn_overlay_close)?.setOnClickListener {\n            stopSelf()\n        }\n\n        windowManager.addView(overlayView, layoutParams)\n        SonicState.update { it.copy(overlayActive = true) }\n        SonicState.addListener(stateListener)\n    }\n\n    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {\n        if (intent?.action == ACTION_RESET_POS && ::overlayView.isInitialized) {\n            layoutParams.x = 24\n            layoutParams.y = 220\n            prefs.edit().putInt(\"overlay_x\", 24).putInt(\"overlay_y\", 220).apply()\n            windowManager.updateViewLayout(overlayView, layoutParams)\n        }\n        return START_STICKY\n    }\n\n    private var lastRenderKey: String = \"\"\n\n    private fun renderState(cfg: SonicConfig) {\n        if (!::overlayView.isInitialized) return\n        val key = \"${cfg.muted}|${cfg.nsEnabled}|${cfg.aecEnabled}|${cfg.overlaySizeDp}|${cfg.overlayAlphaPct}\"\n        if (key == lastRenderKey) return\n        lastRenderKey = key\n\n        val density = resources.displayMetrics.density\n        val sizePx = (cfg.overlaySizeDp * density).toInt()\n        handle?.layoutParams = handle?.layoutParams?.apply {\n            width = sizePx\n            height = sizePx\n        }\n        handle?.setBackgroundResource(\n            if (cfg.muted) R.drawable.bg_overlay_ring_muted else R.drawable.bg_overlay_ring\n        )\n        overlayView.alpha = (cfg.overlayAlphaPct / 100f).coerceIn(0.4f, 1f)\n\n        btnMute?.apply {\n            text = if (cfg.muted) \"MUTED\" else \"MIC\"\n            setBackgroundResource(if (cfg.muted) R.drawable.bg_btn_danger else R.drawable.bg_btn_cyan)\n            setTextColor(\n                ContextCompat.getColor(\n                    context,\n                    if (cfg.muted) R.color.se_red else R.color.se_cyan_dark\n                )\n            )\n        }\n\n        btnNs?.apply {\n            setBackgroundResource(if (cfg.nsEnabled) R.drawable.bg_btn_cyan else R.drawable.bg_btn_dark)\n            setTextColor(\n                ContextCompat.getColor(\n                    context,\n                    if (cfg.nsEnabled) R.color.se_cyan_dark else R.color.se_muted\n                )\n            )\n        }\n\n        btnAec?.apply {\n            setBackgroundResource(if (cfg.aecEnabled) R.drawable.bg_btn_cyan else R.drawable.bg_btn_dark)\n            setTextColor(\n                ContextCompat.getColor(\n                    context,\n                    if (cfg.aecEnabled) R.color.se_cyan_dark else R.color.se_muted\n                )\n            )\n        }\n    }\n\n    override fun onConfigurationChanged(newConfig: Configuration) {\n        super.onConfigurationChanged(newConfig)\n        val dm = resources.displayMetrics\n        layoutParams.x = layoutParams.x.coerceIn(0, (dm.widthPixels - 96).coerceAtLeast(0))\n        layoutParams.y = layoutParams.y.coerceIn(0, (dm.heightPixels - 96).coerceAtLeast(0))\n        windowManager.updateViewLayout(overlayView, layoutParams)\n    }\n\n    override fun onDestroy() {\n        SonicState.removeListener(stateListener)\n        SonicState.update { it.copy(overlayActive = false) }\n        if (::overlayView.isInitialized) {\n            runCatching { windowManager.removeView(overlayView) }\n        }\n        super.onDestroy()\n    }\n\n    override fun onBind(intent: Intent?): IBinder? = null\n}\n",
+  },
+  {
+    path: "app/src/main/java/com/sonicedge/voice/compat/DeviceCompatChecker.kt",
+    filename: "DeviceCompatChecker.kt",
+    language: "kotlin",
+    summary: "OEM audio & overlay diagnostics (Infinix, Xiaomi, Samsung, Realme).",
+    content: "package com.sonicedge.voice.compat\n\nimport android.content.Context\nimport android.media.AudioDeviceInfo\nimport android.media.AudioManager\nimport android.os.Build\n\ndata class DeviceCompatReport(\n    val manufacturer: String,\n    val model: String,\n    val androidVersion: String,\n    val sdkInt: Int,\n    val connectedOutputs: List<String>,\n    val oemGuidance: String\n)\n\nobject DeviceCompatChecker {\n    fun inspect(context: Context): DeviceCompatReport {\n        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager\n        val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { dev ->\n            when (dev.type) {\n                AudioDeviceInfo.TYPE_WIRED_HEADSET,\n                AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> \"Wired 3.5mm Headset\"\n                AudioDeviceInfo.TYPE_USB_HEADSET,\n                AudioDeviceInfo.TYPE_USB_DEVICE -> \"USB-C Audio\"\n                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,\n                AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> \"Bluetooth Audio (${dev.productName})\"\n                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> \"Built-in Speaker\"\n                else -> dev.productName?.toString().orEmpty().ifBlank { \"Output (${dev.type})\" }\n            }\n        }.distinct()\n\n        val brand = Build.MANUFACTURER.lowercase()\n        val guidance = when {\n            brand.contains(\"infinix\") -> \"Infinix XOS: Allow Display Over Other Apps and exclude SONIC EDGE from Game Mode auto-clean.\"\n            brand.contains(\"xiaomi\") || brand.contains(\"poco\") || brand.contains(\"redmi\") -> \"Xiaomi/HyperOS: Also enable 'Display pop-up windows while running in background'.\"\n            brand.contains(\"samsung\") -> \"Samsung One UI: Keep Game Booster power saving from stopping the overlay service.\"\n            else -> \"Verify AEC, NS, and Equalizer support live on this device.\"\n        }\n\n        return DeviceCompatReport(Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE ?: \"?\", Build.VERSION.SDK_INT, outputs, guidance)\n    }\n}\n",
+  },
+  {
+    path: ".github/workflows/build-apk.yml",
+    filename: "build-apk.yml",
+    language: "gradle",
+    summary: "GitHub Actions automated APK builder (built-in Android SDK 35).",
+    content: "name: Build SONIC EDGE APK\n\non:\n  push:\n    branches: [ main, master ]\n  workflow_dispatch:\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout repository\n        uses: actions/checkout@v4\n\n      - name: Set up JDK 17\n        uses: actions/setup-java@v4\n        with:\n          distribution: temurin\n          java-version: '17'\n\n      - name: Set up Android SDK\n        shell: bash\n        run: |\n          set -euo pipefail\n\n          SDK_DIR=\"${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}\"\n          if [ ! -d \"$SDK_DIR\" ]; then\n            echo \"::error::Android SDK directory not found at $SDK_DIR\"\n            exit 1\n          fi\n\n          SDKMGR=\"\"\n          for candidate in \\\n            \"$SDK_DIR/cmdline-tools/latest/bin/sdkmanager\" \\\n            \"$SDK_DIR/cmdline-tools/16.0/bin/sdkmanager\" \\\n            \"$SDK_DIR/tools/bin/sdkmanager\"; do\n            if [ -x \"$candidate\" ]; then\n              SDKMGR=\"$candidate\"\n              break\n            fi\n          done\n\n          if [ -z \"$SDKMGR\" ]; then\n            SDKMGR=\"$(find \"$SDK_DIR/cmdline-tools\" -name sdkmanager -type f -perm -111 2>/dev/null | sort -V | tail -n 1)\"\n          fi\n\n          if [ -z \"$SDKMGR\" ]; then\n            echo \"::error::sdkmanager not found under $SDK_DIR\"\n            exit 1\n          fi\n\n          echo \"ANDROID_HOME=$SDK_DIR\" >> \"$GITHUB_ENV\"\n          echo \"ANDROID_SDK_ROOT=$SDK_DIR\" >> \"$GITHUB_ENV\"\n          echo \"sdk.dir=$SDK_DIR\" > local.properties\n\n          yes | \"$SDKMGR\" --sdk_root=\"$SDK_DIR\" --licenses >/dev/null 2>&1 || true\n          \"$SDKMGR\" --sdk_root=\"$SDK_DIR\" \\\n            \"platform-tools\" \\\n            \"platforms;android-35\" \\\n            \"build-tools;35.0.0\"\n\n      - name: Setup Gradle\n        uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: '8.10.2'\n\n      - name: Build Standalone Debug APK\n        run: gradle assembleDebug --no-daemon --stacktrace\n\n      - name: Upload APK Artifact\n        uses: actions/upload-artifact@v4\n        with:\n          name: SONIC-EDGE-APK\n          path: app/build/outputs/apk/debug/app-debug.apk\n",
+  }
 ];
 
 /**
- * Generates and downloads a complete ready-to-build Android Studio project ZIP,
- * embedding the user's actual Neon Gaming Voice Emblem PNG as the launcher icon.
+ * Generates and downloads the v2.0 standalone Android Studio project ZIP,
+ * embedding the Neon Gaming Voice Emblem PNG and anime hero backdrop.
  */
 export async function downloadAndroidProjectZip(): Promise<void> {
   const zip = new JSZip();
@@ -969,7 +204,6 @@ export async function downloadAndroidProjectZip(): Promise<void> {
     zip.file(file.path, file.content);
   }
 
-  // Embed the user's exact Neon Gaming Voice Emblem PNG as real Android icon assets
   try {
     const res = await fetch('/assets/aistudio/Neon_Gaming_Voice_Emblem_7f44cebd.png');
     if (res.ok) {
@@ -984,11 +218,21 @@ export async function downloadAndroidProjectZip(): Promise<void> {
     // Continue even if asset fetch fails offline.
   }
 
+  try {
+    const heroRes = await fetch('/src/assets/images/anime_hero_backdrop_1797688083945.jpg');
+    if (heroRes.ok) {
+      const heroBlob = await heroRes.blob();
+      zip.file('app/src/main/res/drawable/bg_anime_hero.jpg', heroBlob);
+    }
+  } catch {
+    // Continue even if backdrop fetch fails offline.
+  }
+
   const outBlob = await zip.generateAsync({ type: 'blob' });
   const url = URL.createObjectURL(outBlob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'SONIC-EDGE-Native-Android-Project.zip';
+  a.download = 'SONIC-EDGE-v2-Native-Android-Project.zip';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
