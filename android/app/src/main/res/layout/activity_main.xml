@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/se_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="20dp">
+
+            <ImageView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@drawable/ic_sonic_emblem"
+                android:contentDescription="@string/app_name" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="SONIC EDGE"
+                    android:textColor="@color/se_text"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_device_info"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Native Gaming Voice Engine"
+                    android:textColor="@color/se_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/se_surface"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_marginBottom="14dp">
+
+            <TextView
+                android:id="@+id/tv_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Mic Standby · Ready"
+                android:textColor="@color/se_cyan"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_level"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Input Level: -60.0 dBFS"
+                android:textColor="@color/se_muted"
+                android:textSize="12sp"
+                android:layout_marginTop="4dp" />
+
+            <ProgressBar
+                android:id="@+id/pb_level"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:max="60"
+                android:progress="0"
+                android:progressTint="@color/se_cyan"
+                android:layout_marginTop="10dp" />
+
+            <Button
+                android:id="@+id/btn_toggle_mic"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:text="Start Voice Processing"
+                android:textColor="#04131A"
+                android:backgroundTint="@color/se_cyan"
+                android:textStyle="bold"
+                android:layout_marginTop="14dp" />
+
+            <Button
+                android:id="@+id/btn_toggle_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:text="Launch Floating Overlay"
+                android:textColor="@color/se_text"
+                android:backgroundTint="@color/se_line"
+                android:layout_marginTop="10dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/se_surface"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Hardware Compatibility"
+                android:textColor="@color/se_text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_compat"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Checking device..."
+                android:textColor="@color/se_muted"
+                android:textSize="12sp"
+                android:lineSpacingExtra="4dp"
+                android:layout_marginTop="8dp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

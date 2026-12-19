@@ -1,0 +1,8 @@
+<resources>
+    <color name="se_bg">#070B11</color>
+    <color name="se_surface">#0E141F</color>
+    <color name="se_line">#1E293B</color>
+    <color name="se_cyan">#00D4FF</color>
+    <color name="se_text">#F1F5F9</color>
+    <color name="se_muted">#94A3B8</color>
+</resources>

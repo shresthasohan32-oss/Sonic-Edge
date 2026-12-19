@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="#EE070B11"
+    android:padding="4dp">
+
+    <ImageButton
+        android:id="@+id/btn_overlay_handle"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:src="@drawable/ic_sonic_emblem"
+        android:scaleType="centerCrop"
+        android:background="@android:color/transparent"
+        android:contentDescription="SONIC EDGE Overlay" />
+
+    <LinearLayout
+        android:id="@+id/overlay_expanded_panel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        android:paddingStart="6dp">
+
+        <ImageButton
+            android:id="@+id/btn_overlay_mute"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:src="@android:drawable/ic_btn_speak_now"
+            android:tint="@color/se_cyan"
+            android:background="#141D2D"
+            android:contentDescription="Mute" />
+
+        <ImageButton
+            android:id="@+id/btn_overlay_close"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
+            android:src="@android:drawable/ic_menu_close_clear_cancel"
+            android:tint="@color/se_muted"
+            android:background="#141D2D"
+            android:contentDescription="Close Overlay" />
+    </LinearLayout>
+</LinearLayout>

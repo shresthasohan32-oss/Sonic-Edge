@@ -1,0 +1,2 @@
+-keep class com.sonicedge.voice.** { *; }
+-dontwarn android.media.audiofx.**

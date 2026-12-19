@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.SonicEdge" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/se_bg</item>
+        <item name="android:statusBarColor">@color/se_bg</item>
+        <item name="android:navigationBarColor">@color/se_bg</item>
+    </style>
+</resources>

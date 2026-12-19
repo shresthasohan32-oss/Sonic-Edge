@@ -393,10 +393,15 @@ async function startServer() {
           next();
           return;
         }
-        const patched = result.code.replace(
-          'await wsTransport.connect(handlers);',
-          'return;'
-        );
+        const patched = result.code
+          .replace(
+            'await wsTransport.connect(handlers);',
+            'return;'
+          )
+          .replaceAll(
+            'ws.send(JSON.stringify(data));',
+            'if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(data));'
+          );
         res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         res.send(patched);
