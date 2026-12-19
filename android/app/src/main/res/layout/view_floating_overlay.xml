@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/overlay_root"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:background="#EE070B11"
+    android:background="@drawable/bg_overlay_pill"
     android:padding="4dp">
 
     <ImageButton
         android:id="@+id/btn_overlay_handle"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:padding="2dp"
         android:src="@drawable/ic_sonic_emblem"
         android:scaleType="centerCrop"
-        android:background="@android:color/transparent"
+        android:background="@drawable/bg_overlay_ring"
         android:contentDescription="SONIC EDGE Overlay" />
 
     <LinearLayout
@@ -21,26 +23,62 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:visibility="gone"
-        android:paddingStart="6dp">
+        android:paddingStart="6dp"
+        android:paddingEnd="4dp">
 
-        <ImageButton
+        <TextView
             android:id="@+id/btn_overlay_mute"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:src="@android:drawable/ic_btn_speak_now"
-            android:tint="@color/se_cyan"
-            android:background="#141D2D"
-            android:contentDescription="Mute" />
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:minWidth="46dp"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="MIC"
+            android:textColor="@color/se_cyan_dark"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_btn_cyan" />
 
-        <ImageButton
-            android:id="@+id/btn_overlay_close"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+        <TextView
+            android:id="@+id/btn_overlay_ns"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:minWidth="38dp"
             android:layout_marginStart="4dp"
-            android:src="@android:drawable/ic_menu_close_clear_cancel"
-            android:tint="@color/se_muted"
-            android:background="#141D2D"
-            android:contentDescription="Close Overlay" />
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="NS"
+            android:textColor="@color/se_cyan"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_btn_dark" />
+
+        <TextView
+            android:id="@+id/btn_overlay_aec"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:minWidth="42dp"
+            android:layout_marginStart="4dp"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="AEC"
+            android:textColor="@color/se_cyan"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_btn_dark" />
+
+        <TextView
+            android:id="@+id/btn_overlay_close"
+            android:layout_width="32dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="4dp"
+            android:gravity="center"
+            android:text="✕"
+            android:textColor="@color/se_muted"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_btn_dark" />
     </LinearLayout>
 </LinearLayout>

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">SONIC EDGE</string>
+    <string name="notif_channel_name">SONIC EDGE Voice Engine</string>
 </resources>
