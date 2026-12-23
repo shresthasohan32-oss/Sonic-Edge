@@ -347,7 +347,7 @@ export function SquadVoiceView({
       </div>
 
       <p className="text-[11px] text-slate-400">
-        Transport: WebRTC Audio ({turnConfigured ? 'STUN + TURN relay active' : 'STUN direct P2P — set TURN_URLS on server for strict mobile networks'}).
+        Transport: Live Cloud Signaling (Firebase) + WebRTC Audio ({turnConfigured ? 'STUN + TURN relay active' : 'Google STUN P2P live'}).
       </p>
     </section>
   );

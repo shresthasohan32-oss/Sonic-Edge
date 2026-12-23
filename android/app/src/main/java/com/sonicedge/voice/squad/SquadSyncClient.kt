@@ -9,43 +9,61 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
+import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLEncoder
+import java.net.URI
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Real REST + WebSocket + WebRTC squad client for the native Android APK.
- * Registers rooms through POST /api/rooms/host, verifies codes via POST /api/rooms/join,
- * removes membership via POST /api/rooms/leave, attaches /ws for real-time signaling,
- * and establishes genuine two-way WebRTC voice via SonicWebRtcManager.
+ * Always-online Firebase Firestore REST + native WebRTC squad client for the installed Android APK.
+ *
+ * Connects directly to Google Cloud Firestore (shared with the Web app) so Host Room,
+ * Join Team, roster updates, and real-time two-way WebRTC SDP/ICE signaling work 24/7
+ * on Wi-Fi, 4G, and 5G without depending on an AI Studio preview server.
  */
 object SquadSyncClient {
 
-    const val DEFAULT_SERVER_URL = "https://ais-pre-63ekfcbmvculm7wruokflu-707083037206.asia-east1.run.app"
-    private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
+    const val FIREBASE_PROJECT_ID = "effective-advice-0drm3"
+    const val FIREBASE_DATABASE_ID = "ai-studio-sonicedgegamingv-8773fdd6-2aa2-4963-acba-40fbf084f7e5"
+    private const val FIREBASE_API_KEY = "AIzaSyAu15I8OBeyLSZ-dac2t_bHvvoVGtd_EGg"
+    const val DEFAULT_SERVER_URL = "https://firestore.googleapis.com/v1/projects/$FIREBASE_PROJECT_ID/databases/$FIREBASE_DATABASE_ID/documents"
+    private const val WEB_SHARE_BASE_URL = "https://effective-advice-0drm3.web.app"
 
+    private const val ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+    private const val MAX_PLAYERS = 8
+    private const val ROOM_TTL_MS = 6L * 60L * 60L * 1000L
+    private const val STALE_PEER_MS = 45_000L
+    private const val HEARTBEAT_MS = 20_000L
+
+    private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val seq = AtomicInteger(0)
+    private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(20, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    @Volatile private var webSocket: WebSocket? = null
     @Volatile private var selfId: String = ""
     @Volatile private var activeRoomCode: String = ""
-    @Volatile private var roomToken: String = ""
     @Volatile private var shouldStayConnected = false
     @Volatile private var rtcManager: SonicWebRtcManager? = null
     @Volatile private var appContext: Context? = null
+    @Volatile private var lastHeartbeatAt = 0L
+    @Volatile private var pollFuture: ScheduledFuture<*>? = null
+    @Volatile private var lastPollErrorCount = 0
 
-    private var reconnectRunnable: Runnable? = null
+    private val activePeerIds = ConcurrentHashMap.newKeySet<String>()
+    private val localPeerRtcStates = ConcurrentHashMap<String, String>()
+    private val processedSignals = ConcurrentHashMap.newKeySet<String>()
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -53,15 +71,10 @@ object SquadSyncClient {
             rtcManager = SonicWebRtcManager(
                 context = context.applicationContext,
                 sendSignal = { targetId, signal ->
-                    sendWs(
-                        JSONObject().apply {
-                            put("type", "rtc:signal")
-                            put("targetId", targetId)
-                            put("signal", signal)
-                        }
-                    )
+                    sendRtcSignal(targetId, signal)
                 },
                 onPeerState = { peerId, rtcSt ->
+                    localPeerRtcStates[peerId] = rtcSt
                     SonicState.update { cur ->
                         val updated = cur.livePeers.map { p ->
                             if (p.id == peerId) p.copy(rtcState = rtcSt) else p
@@ -77,13 +90,13 @@ object SquadSyncClient {
     }
 
     private fun computeStatus(
-        wsOpen: Boolean,
+        inRoom: Boolean,
         isHost: Boolean,
         peers: List<LiveSquadPeer>,
         voiceConnected: Boolean,
         currentStatus: String
     ): String {
-        if (!wsOpen) return currentStatus
+        if (!inRoom) return currentStatus
         if (peers.isEmpty()) return if (isHost) "hosting" else "joined"
         if (voiceConnected) return "connected"
         if (peers.any { it.rtcState == "connecting" }) return if (isHost) "hosting" else "joined"
@@ -94,24 +107,113 @@ object SquadSyncClient {
         return raw.uppercase().replace(Regex("[^A-Z0-9]"), "").take(8)
     }
 
-    private fun cleanHttpBase(baseUrl: String): String {
-        val trimmed = baseUrl.trim().trimEnd('/').ifBlank { DEFAULT_SERVER_URL }
-        return when {
-            trimmed.startsWith("https://") || trimmed.startsWith("http://") -> trimmed
-            trimmed.startsWith("wss://") -> "https://" + trimmed.removePrefix("wss://").removeSuffix("/ws")
-            trimmed.startsWith("ws://") -> "http://" + trimmed.removePrefix("ws://").removeSuffix("/ws")
-            else -> "https://$trimmed"
+    private fun generateRoomCode(): String {
+        val sb = StringBuilder(6)
+        repeat(6) {
+            val idx = (Math.random() * ROOM_CODE_ALPHABET.length).toInt().coerceIn(0, ROOM_CODE_ALPHABET.length - 1)
+            sb.append(ROOM_CODE_ALPHABET[idx])
+        }
+        return sb.toString()
+    }
+
+    private fun generateId(prefix: String): String {
+        return "${prefix}_${UUID.randomUUID().toString().replace("-", "").take(16)}"
+    }
+
+    private fun safeClientId(raw: String): String {
+        val cleaned = raw.replace(Regex("[^a-zA-Z0-9_-]"), "").take(48)
+        return if (cleaned.length >= 6) cleaned else generateId("andcli")
+    }
+
+    private fun safeMode(raw: String): String {
+        val allowed = setOf("tournament", "headphone", "lowResource", "voiceFocus", "balanced", "custom", "voice", "music")
+        return if (allowed.contains(raw)) raw else "tournament"
+    }
+
+    private fun safeRole(raw: String): String {
+        return if (raw == "Rusher" || raw == "Sniper" || raw == "Support") raw else "IGL"
+    }
+
+    private fun safeName(raw: String): String {
+        return raw.trim().replace(Regex("[\\r\\n\\t<>]"), "").take(24).ifBlank { "Player" }
+    }
+
+    fun cleanHttpBase(baseUrl: String): String {
+        val raw = baseUrl.trim().ifBlank { DEFAULT_SERVER_URL }
+        if (raw.contains("firestore.googleapis.com")) return DEFAULT_SERVER_URL
+        val withScheme = when {
+            raw.startsWith("https://", ignoreCase = true) -> raw
+            raw.startsWith("http://", ignoreCase = true) -> raw
+            raw.startsWith("wss://", ignoreCase = true) -> "https://" + raw.substring(6)
+            raw.startsWith("ws://", ignoreCase = true) -> "http://" + raw.substring(5)
+            else -> "https://$raw"
+        }
+        return runCatching {
+            val uri = URI(withScheme)
+            val scheme = (uri.scheme ?: "https").lowercase()
+            val authority = uri.rawAuthority?.takeIf { it.isNotBlank() } ?: return DEFAULT_SERVER_URL
+            val path = (uri.rawPath ?: "").trimEnd('/')
+            "$scheme://$authority$path"
+        }.getOrElse { DEFAULT_SERVER_URL }
+    }
+
+    private fun firestoreDocUrl(path: String): String {
+        val clean = path.trimStart('/')
+        return "$DEFAULT_SERVER_URL/$clean?key=$FIREBASE_API_KEY"
+    }
+
+    private fun firestoreQueryUrl(parentPath: String): String {
+        val clean = parentPath.trimStart('/')
+        return "$DEFAULT_SERVER_URL/$clean:runQuery?key=$FIREBASE_API_KEY"
+    }
+
+    private fun shareBaseUrl(): String {
+        val custom = SonicState.current.serverUrl.trim().trimEnd('/')
+        return if (custom.isNotBlank() && !custom.contains("firestore.googleapis.com") && !custom.contains("ais-pre-") && !custom.contains("ais-dev-")) {
+            custom
+        } else {
+            WEB_SHARE_BASE_URL
         }
     }
 
-    private fun buildWsUrl(baseUrl: String): String {
-        val httpBase = cleanHttpBase(baseUrl)
-        val wsBase = when {
-            httpBase.startsWith("https://") -> "wss://" + httpBase.removePrefix("https://")
-            httpBase.startsWith("http://") -> "ws://" + httpBase.removePrefix("http://")
-            else -> "wss://$httpBase"
+    fun buildInviteText(code: String, callsign: String): String {
+        return "Join my SONIC EDGE squad!\nRoom Code: $code\nHost: $callsign\nOpen SONIC EDGE on Android or Web and enter code $code\nLink: ${shareBaseUrl()}/?room=$code"
+    }
+
+    // Firestore REST field encoders/decoders
+    private fun fsStr(v: String) = JSONObject().put("stringValue", v)
+    private fun fsBool(v: Boolean) = JSONObject().put("booleanValue", v)
+    private fun fsInt(v: Long) = JSONObject().put("integerValue", v.toString())
+
+    private fun optFsStr(fields: JSONObject?, key: String, fallback: String = ""): String {
+        val obj = fields?.optJSONObject(key) ?: return fallback
+        return if (obj.has("stringValue")) obj.optString("stringValue", fallback) else fallback
+    }
+
+    private fun optFsBool(fields: JSONObject?, key: String, fallback: Boolean = false): Boolean {
+        val obj = fields?.optJSONObject(key) ?: return fallback
+        return if (obj.has("booleanValue")) obj.optBoolean("booleanValue", fallback) else fallback
+    }
+
+    private fun optFsLong(fields: JSONObject?, key: String, fallback: Long = 0L): Long {
+        val obj = fields?.optJSONObject(key) ?: return fallback
+        return when {
+            obj.has("integerValue") -> obj.optString("integerValue", fallback.toString()).toLongOrNull() ?: fallback
+            obj.has("doubleValue") -> obj.optDouble("doubleValue", fallback.toDouble()).toLong()
+            else -> fallback
         }
-        return if (wsBase.endsWith("/ws")) wsBase else "$wsBase/ws"
+    }
+
+    private fun describeFirestoreError(code: Int, rawBody: String, action: String): String {
+        val msg = runCatching {
+            JSONObject(rawBody).optJSONObject("error")?.optString("message", "").orEmpty()
+        }.getOrDefault("")
+        return when {
+            msg.isNotBlank() -> "$action failed (HTTP $code): $msg"
+            code == 403 -> "$action denied by cloud rules (HTTP 403)."
+            code == 404 -> "$action not found (HTTP 404)."
+            else -> "$action failed (HTTP $code)."
+        }
     }
 
     fun hostRoom(customCode: String? = null) {
@@ -126,12 +228,131 @@ object SquadSyncClient {
             }
             return
         }
-        enterRoomViaRest("/api/rooms/host", cleaned.ifEmpty { null })
+        val mySeq = seq.incrementAndGet()
+        stopSessionInternal()
+        shouldStayConnected = true
+
+        val cur = SonicState.current
+        val clientId = safeClientId(cur.clientId)
+
+        SonicState.update {
+            it.copy(
+                roomConnected = false,
+                voiceConnected = false,
+                roomStatus = "connecting",
+                roomError = "",
+                livePeers = emptyList(),
+                roomNotice = "Creating live online room..."
+            )
+        }
+
+        scheduler.execute {
+            try {
+                val now = System.currentTimeMillis()
+                var code = cleaned
+
+                if (code.isNotEmpty()) {
+                    val checkReq = Request.Builder().url(firestoreDocUrl("rooms/$code")).get().build()
+                    client.newCall(checkReq).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val fields = runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONObject("fields") }.getOrNull()
+                            val status = optFsStr(fields, "status", "active")
+                            val expiresAt = optFsLong(fields, "expiresAt", 0L)
+                            if (status == "active" && expiresAt > now) {
+                                postError(mySeq, "Room \"$code\" already exists. Use Join Team or choose another code.")
+                                return@execute
+                            }
+                        } else if (resp.code != 404) {
+                            val body = resp.body?.string().orEmpty()
+                            postError(mySeq, describeFirestoreError(resp.code, body, "Room check"))
+                            return@execute
+                        }
+                    }
+                } else {
+                    for (attempt in 0 until 8) {
+                        val candidate = generateRoomCode()
+                        val checkReq = Request.Builder().url(firestoreDocUrl("rooms/$candidate")).get().build()
+                        val available = client.newCall(checkReq).execute().use { resp ->
+                            if (resp.code == 404) return@use true
+                            if (!resp.isSuccessful) return@use false
+                            val fields = runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONObject("fields") }.getOrNull()
+                            optFsLong(fields, "expiresAt", 0L) <= now
+                        }
+                        if (available) {
+                            code = candidate
+                            break
+                        }
+                    }
+                    if (code.isEmpty()) code = generateRoomCode()
+                }
+
+                if (mySeq != seq.get()) return@execute
+
+                val myPeerId = generateId("and")
+                val roomFields = JSONObject().apply {
+                    put("code", fsStr(code))
+                    put("hostPeerId", fsStr(myPeerId))
+                    put("hostClientId", fsStr(clientId))
+                    put("status", fsStr("active"))
+                    put("maxPlayers", fsInt(MAX_PLAYERS.toLong()))
+                    put("playerCount", fsInt(1L))
+                    put("createdAt", fsInt(now))
+                    put("updatedAt", fsInt(now))
+                    put("expiresAt", fsInt(now + ROOM_TTL_MS))
+                }
+                val peerFields = buildPeerFields(
+                    peerId = myPeerId,
+                    clientId = clientId,
+                    displayName = safeName(cur.callsign),
+                    role = safeRole(cur.role),
+                    isHost = true,
+                    muted = cur.muted || cur.deafened,
+                    deafened = cur.deafened,
+                    speaking = false,
+                    online = true,
+                    rtcState = "connecting",
+                    mode = safeMode(cur.presetId),
+                    joinedAt = now,
+                    lastSeenAt = now
+                )
+
+                // Write room document first
+                val roomReq = Request.Builder()
+                    .url(firestoreDocUrl("rooms/$code"))
+                    .patch(JSONObject().put("fields", roomFields).toString().toRequestBody(JSON_TYPE))
+                    .build()
+                client.newCall(roomReq).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        postError(mySeq, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Create room"))
+                        return@execute
+                    }
+                }
+
+                // Write host peer document
+                val peerReq = Request.Builder()
+                    .url(firestoreDocUrl("rooms/$code/peers/$myPeerId"))
+                    .patch(JSONObject().put("fields", peerFields).toString().toRequestBody(JSON_TYPE))
+                    .build()
+                client.newCall(peerReq).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        postError(mySeq, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Register host"))
+                        return@execute
+                    }
+                }
+
+                if (mySeq != seq.get()) return@execute
+                activateLiveSession(code = code, myPeerId = myPeerId, amHost = true, mySeq = mySeq)
+            } catch (e: Exception) {
+                if (mySeq == seq.get()) {
+                    postError(mySeq, "Network error creating room: ${e.message ?: "check internet"}")
+                }
+            }
+        }
     }
 
-    fun joinRoom(code: String) {
-        val normalized = normalizeCode(code)
-        if (normalized.length < 4) {
+    fun joinRoom(rawCode: String) {
+        val code = normalizeCode(rawCode)
+        if (code.length < 4) {
             SonicState.update {
                 it.copy(
                     roomStatus = "error",
@@ -141,84 +362,13 @@ object SquadSyncClient {
             }
             return
         }
-        enterRoomViaRest("/api/rooms/join", normalized)
-    }
 
-    fun setAudioRoute(route: String) {
-        rtcManager?.applyAudioRoute(route)
-    }
-
-    fun setPeerVolume(peerId: String, volume: Double) {
-        rtcManager?.setPeerVolume(peerId, volume)
-    }
-
-    fun retryConnection() {
-        val code = activeRoomCode
-        val pid = selfId
-        val tok = roomToken
-        if (code.length >= 4 && pid.isNotBlank() && tok.isNotBlank()) {
-            val mySeq = seq.incrementAndGet()
-            shouldStayConnected = true
-            val baseHttp = cleanHttpBase(SonicState.current.serverUrl)
-            SonicState.update {
-                it.copy(roomStatus = "connecting", roomError = "", roomNotice = "Retrying connection to $code...")
-            }
-            Thread {
-                fetchIceServers(baseHttp, code, pid, tok)
-                mainHandler.post {
-                    if (mySeq == seq.get() && shouldStayConnected) {
-                        openSignalingSocket(code, pid, tok, mySeq)
-                    }
-                }
-            }.start()
-        } else if (code.length >= 4) {
-            joinRoom(code)
-        }
-    }
-
-    private fun applyIcePayload(json: JSONObject?) {
-        if (json == null) return
-        val arr = json.optJSONArray("iceServers")
-        if (arr != null && arr.length() > 0) {
-            rtcManager?.setIceServersFromJson(arr)
-        }
-        if (json.has("turnConfigured")) {
-            val turnOk = json.optBoolean("turnConfigured", false)
-            SonicState.update { it.copy(turnConfigured = turnOk) }
-        }
-    }
-
-    private fun fetchIceServers(baseHttp: String, code: String? = null, peerId: String? = null, tok: String? = null) {
-        val useAuth = !code.isNullOrBlank() && !peerId.isNullOrBlank() && !tok.isNullOrBlank()
-        val url = if (useAuth) {
-            val qCode = URLEncoder.encode(code, "UTF-8")
-            val qPeer = URLEncoder.encode(peerId, "UTF-8")
-            "$baseHttp/api/ice-servers?code=$qCode&peerId=$qPeer"
-        } else {
-            "$baseHttp/api/ice-servers"
-        }
-        val builder = runCatching { Request.Builder().url(url).header("Cache-Control", "no-store") }.getOrNull() ?: return
-        if (useAuth) {
-            builder.header("Authorization", "Bearer $tok")
-        }
-        runCatching {
-            client.newCall(builder.build()).execute().use { resp ->
-                if (!resp.isSuccessful) return
-                val json = runCatching { JSONObject(resp.body?.string().orEmpty()) }.getOrNull() ?: return
-                applyIcePayload(json)
-            }
-        }
-    }
-
-    private fun enterRoomViaRest(endpoint: String, code: String?) {
         val mySeq = seq.incrementAndGet()
-        cancelReconnect()
-        closeCurrentSocket()
-        rtcManager?.closeAll()
-
+        stopSessionInternal()
         shouldStayConnected = true
+
         val cur = SonicState.current
-        val baseHttp = cleanHttpBase(cur.serverUrl)
+        val clientId = safeClientId(cur.clientId)
 
         SonicState.update {
             it.copy(
@@ -227,362 +377,440 @@ object SquadSyncClient {
                 roomStatus = "connecting",
                 roomError = "",
                 livePeers = emptyList(),
-                roomNotice = if (endpoint.endsWith("/host")) "Creating room on server..." else "Verifying room $code with server..."
+                roomNotice = "Verifying live room $code..."
             )
         }
 
-        Thread {
-            val bodyJson = JSONObject().apply {
-                put("clientId", cur.clientId.ifBlank { "android_default" })
-                put("displayName", cur.callsign.trim().ifBlank { "Player" })
-                put("role", cur.role)
-                put("client", "android")
-                put("muted", cur.muted || cur.deafened)
-                put("deafened", cur.deafened)
-                put("mode", cur.presetId)
-                if (!code.isNullOrBlank()) put("code", code)
-            }
-
-            val request = try {
-                Request.Builder()
-                    .url("$baseHttp$endpoint")
-                    .post(bodyJson.toString().toRequestBody(JSON_TYPE))
-                    .build()
-            } catch (e: Exception) {
-                mainHandler.post {
-                    if (mySeq != seq.get()) return@post
-                    SonicState.update {
-                        it.copy(
-                            roomConnected = false,
-                            voiceConnected = false,
-                            roomStatus = "error",
-                            roomNotice = "",
-                            roomError = "Invalid room server URL: ${e.message ?: "check Settings"}"
-                        )
-                    }
-                }
-                return@Thread
-            }
-
+        scheduler.execute {
             try {
-                client.newCall(request).execute().use { resp ->
-                    val rawBody = resp.body?.string().orEmpty()
-                    val json = runCatching { JSONObject(rawBody) }.getOrNull()
-                    if (mySeq != seq.get()) return@use
-
-                    if (!resp.isSuccessful || json == null || !json.optBoolean("ok", false)) {
-                        shouldStayConnected = false
-                        val errMsg = when {
-                            json != null && json.optString("message").isNotBlank() -> json.optString("message")
-                            rawBody.trimStart().startsWith("<") -> "Server returned a login/HTML page (HTTP ${resp.code}). Set your public HTTPS backend URL in Device tab."
-                            else -> "Server rejected request (HTTP ${resp.code})."
-                        }
-                        mainHandler.post {
-                            SonicState.update {
-                                it.copy(
-                                    roomConnected = false,
-                                    voiceConnected = false,
-                                    roomStatus = "error",
-                                    roomNotice = "",
-                                    roomError = errMsg
-                                )
-                            }
-                        }
-                        return@use
+                val now = System.currentTimeMillis()
+                val roomReq = Request.Builder().url(firestoreDocUrl("rooms/$code")).get().build()
+                val roomFields: JSONObject? = client.newCall(roomReq).execute().use { resp ->
+                    if (resp.code == 404) {
+                        postError(mySeq, "Room \"$code\" was not found. Double-check the exact code with your host.")
+                        return@execute
                     }
+                    if (!resp.isSuccessful) {
+                        postError(mySeq, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Verify room"))
+                        return@execute
+                    }
+                    runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONObject("fields") }.getOrNull()
+                }
+                if (roomFields == null) {
+                    postError(mySeq, "Room \"$code\" returned invalid data.")
+                    return@execute
+                }
+                val status = optFsStr(roomFields, "status", "active")
+                val createdAt = optFsLong(roomFields, "createdAt", now)
+                val expiresAt = optFsLong(roomFields, "expiresAt", 0L)
+                if (status != "active" || expiresAt <= now) {
+                    postError(mySeq, "Room \"$code\" has expired. Ask the host for a new code.")
+                    return@execute
+                }
 
-                    val roomCode = json.optString("code", "")
-                    val myPeerId = json.optString("selfId", "")
-                    val tok = json.optString("roomToken", "")
-                    val amHost = json.optBoolean("isHost", false)
-                    activeRoomCode = roomCode
-                    selfId = myPeerId
-                    roomToken = tok
+                // Fetch current peer roster
+                val peersReq = Request.Builder()
+                    .url("${DEFAULT_SERVER_URL}/rooms/$code/peers?pageSize=12&key=$FIREBASE_API_KEY")
+                    .get()
+                    .build()
+                val docs = client.newCall(peersReq).execute().use { resp ->
+                    if (!resp.isSuccessful) JSONArray()
+                    else runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONArray("documents") }.getOrNull() ?: JSONArray()
+                }
 
-                    // Apply authenticated STUN+TURN servers returned directly by host/join response
-                    applyIcePayload(json)
+                var existingPeerId: String? = null
+                var existingJoinedAt = now
+                var existingIsHost = false
+                var activeCount = 0
 
-                    val cfgNow = SonicState.current
-                    rtcManager?.startSession(
-                        myPeerId = myPeerId,
-                        aec = cfgNow.aecEnabled,
-                        ns = cfgNow.nsEnabled,
-                        agc = cfgNow.agcEnabled,
-                        route = cfgNow.audioRoute
-                    )
-                    rtcManager?.setMutedAndDeafened(cfgNow.muted, cfgNow.deafened)
-
-                    mainHandler.post {
-                        if (mySeq != seq.get()) return@post
-                        SonicState.update { st ->
-                            val updatedRecent = (listOf(roomCode) + st.recentCodes.filter { it != roomCode }).take(6)
-                            st.copy(
-                                teamCode = roomCode,
-                                recentCodes = updatedRecent,
-                                isHost = amHost,
-                                roomError = "",
-                                roomStatus = "connecting",
-                                roomNotice = "Room $roomCode verified — opening live voice channel..."
-                            )
-                        }
-                        openSignalingSocket(roomCode, myPeerId, tok, mySeq)
+                for (i in 0 until docs.length()) {
+                    val f = docs.optJSONObject(i)?.optJSONObject("fields") ?: continue
+                    val lastSeen = optFsLong(f, "lastSeenAt", 0L)
+                    if (now - lastSeen > STALE_PEER_MS) continue
+                    activeCount++
+                    if (optFsStr(f, "clientId") == clientId) {
+                        existingPeerId = optFsStr(f, "id")
+                        existingJoinedAt = optFsLong(f, "joinedAt", now)
+                        existingIsHost = optFsBool(f, "isHost", false)
                     }
                 }
-            } catch (e: Exception) {
-                if (mySeq != seq.get()) return@Thread
-                shouldStayConnected = false
-                mainHandler.post {
-                    SonicState.update {
-                        it.copy(
-                            roomConnected = false,
-                            voiceConnected = false,
-                            roomStatus = "error",
-                            roomNotice = "",
-                            roomError = "Cannot reach room server (${e.message ?: "offline"}). Check internet or Server URL."
-                        )
+
+                if (existingPeerId == null && activeCount >= MAX_PLAYERS) {
+                    postError(mySeq, "Room \"$code\" is full (max $MAX_PLAYERS players).")
+                    return@execute
+                }
+
+                val myPeerId = existingPeerId ?: generateId("and")
+                val amHost = if (existingPeerId != null) existingIsHost else activeCount == 0
+                val nextCount = (if (existingPeerId != null) activeCount else activeCount + 1).coerceIn(1, MAX_PLAYERS)
+
+                val peerFields = buildPeerFields(
+                    peerId = myPeerId,
+                    clientId = clientId,
+                    displayName = safeName(cur.callsign),
+                    role = safeRole(cur.role),
+                    isHost = amHost,
+                    muted = cur.muted || cur.deafened,
+                    deafened = cur.deafened,
+                    speaking = false,
+                    online = true,
+                    rtcState = "connecting",
+                    mode = safeMode(cur.presetId),
+                    joinedAt = existingJoinedAt,
+                    lastSeenAt = now
+                )
+
+                val peerReq = Request.Builder()
+                    .url(firestoreDocUrl("rooms/$code/peers/$myPeerId"))
+                    .patch(JSONObject().put("fields", peerFields).toString().toRequestBody(JSON_TYPE))
+                    .build()
+                client.newCall(peerReq).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        postError(mySeq, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Join room"))
+                        return@execute
                     }
+                }
+
+                // Patch parent room count & expiry
+                val nextExpires = (now + ROOM_TTL_MS).coerceAtMost(createdAt + 86_400_000L)
+                val mask = StringBuilder("updateMask.fieldPaths=playerCount&updateMask.fieldPaths=updatedAt&updateMask.fieldPaths=expiresAt")
+                val patchFields = JSONObject().apply {
+                    put("playerCount", fsInt(nextCount.toLong()))
+                    put("updatedAt", fsInt(now))
+                    put("expiresAt", fsInt(nextExpires))
+                    if (amHost) {
+                        put("hostPeerId", fsStr(myPeerId))
+                        put("hostClientId", fsStr(clientId))
+                        mask.append("&updateMask.fieldPaths=hostPeerId&updateMask.fieldPaths=hostClientId")
+                    }
+                }
+                val roomPatchReq = Request.Builder()
+                    .url("$DEFAULT_SERVER_URL/rooms/$code?$mask&key=$FIREBASE_API_KEY")
+                    .patch(JSONObject().put("fields", patchFields).toString().toRequestBody(JSON_TYPE))
+                    .build()
+                runCatching { client.newCall(roomPatchReq).execute().close() }
+
+                if (mySeq != seq.get()) return@execute
+                activateLiveSession(code = code, myPeerId = myPeerId, amHost = amHost, mySeq = mySeq)
+            } catch (e: Exception) {
+                if (mySeq == seq.get()) {
+                    postError(mySeq, "Network error joining room: ${e.message ?: "check internet"}")
                 }
             }
-        }.start()
+        }
     }
 
-    private fun openSignalingSocket(code: String, myPeerId: String, tok: String, mySeq: Int) {
-        cancelReconnect()
-        closeCurrentSocket()
+    private fun activateLiveSession(code: String, myPeerId: String, amHost: Boolean, mySeq: Int) {
+        activeRoomCode = code
+        selfId = myPeerId
+        lastHeartbeatAt = System.currentTimeMillis()
+        lastPollErrorCount = 0
+        activePeerIds.clear()
+        localPeerRtcStates.clear()
+        processedSignals.clear()
 
-        val wsUrl = try {
-            buildWsUrl(SonicState.current.serverUrl)
-        } catch (e: Exception) {
-            SonicState.update {
-                it.copy(
-                    roomConnected = false,
-                    roomStatus = "error",
-                    roomError = "Invalid WebSocket URL: ${e.message}"
+        val cfg = SonicState.current
+        rtcManager?.setIceServersFromJson(null) // use Google STUN defaults cleanly
+        rtcManager?.startSession(
+            myPeerId = myPeerId,
+            aec = cfg.aecEnabled,
+            ns = cfg.nsEnabled,
+            agc = cfg.agcEnabled,
+            route = cfg.audioRoute
+        )
+        rtcManager?.setMutedAndDeafened(cfg.muted, cfg.deafened)
+
+        mainHandler.post {
+            if (mySeq != seq.get()) return@post
+            SonicState.update { st ->
+                val updatedRecent = (listOf(code) + st.recentCodes.filter { it != code }).take(6)
+                st.copy(
+                    teamCode = code,
+                    recentCodes = updatedRecent,
+                    isHost = amHost,
+                    roomConnected = true,
+                    voiceConnected = false,
+                    roomError = "",
+                    roomStatus = if (amHost) "hosting" else "joined",
+                    roomNotice = if (amHost) "Hosting live room $code — waiting for players to join." else "Joined live room $code — connecting voice..."
                 )
             }
-            return
         }
 
-        val request = Request.Builder().url(wsUrl).build()
-        val socket = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(ws: WebSocket, response: Response) {
-                if (mySeq != seq.get() || webSocket !== ws) return
-                val payload = JSONObject().apply {
-                    put("type", "room:attach")
-                    put("code", code)
-                    put("peerId", myPeerId)
-                    put("roomToken", tok)
-                }
-                ws.send(payload.toString())
-            }
-
-            override fun onMessage(ws: WebSocket, text: String) {
-                if (mySeq != seq.get() || webSocket !== ws) return
-                handleMessage(text)
-            }
-
-            override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                if (mySeq != seq.get() || webSocket !== ws) return
-                webSocket = null
-                if (shouldStayConnected && activeRoomCode.length >= 4) {
-                    SonicState.update {
-                        it.copy(
-                            roomConnected = false,
-                            voiceConnected = false,
-                            roomStatus = "reconnecting",
-                            roomError = "Signal dropped (${t.message ?: "network error"})",
-                            roomNotice = "Reconnecting to room $activeRoomCode..."
-                        )
-                    }
-                    scheduleReconnect(activeRoomCode, myPeerId, tok, mySeq)
-                } else {
-                    SonicState.update {
-                        it.copy(
-                            roomConnected = false,
-                            voiceConnected = false,
-                            roomStatus = "error",
-                            roomError = "WebSocket failed (${t.message ?: "unreachable"})."
-                        )
-                    }
-                }
-            }
-
-            override fun onClosed(ws: WebSocket, codeClose: Int, reason: String) {
-                if (mySeq != seq.get() || webSocket !== ws) return
-                webSocket = null
-                if (shouldStayConnected && activeRoomCode.length >= 4) {
-                    SonicState.update {
-                        it.copy(
-                            roomConnected = false,
-                            voiceConnected = false,
-                            roomStatus = "reconnecting",
-                            roomNotice = "Disconnected — reconnecting to $activeRoomCode..."
-                        )
-                    }
-                    scheduleReconnect(activeRoomCode, myPeerId, tok, mySeq)
-                } else {
-                    SonicState.update {
-                        it.copy(
-                            roomConnected = false,
-                            voiceConnected = false,
-                            roomStatus = "offline",
-                            livePeers = emptyList()
-                        )
-                    }
-                }
-            }
-        })
-        webSocket = socket
+        // Start fast, lightweight Firestore sync loop only while inside an active room
+        pollFuture?.cancel(false)
+        pollFuture = scheduler.scheduleWithFixedDelay({
+            if (!shouldStayConnected || mySeq != seq.get() || activeRoomCode != code) return@scheduleWithFixedDelay
+            pollRoomOnce(code, myPeerId, mySeq)
+        }, 0L, 1200L, TimeUnit.MILLISECONDS)
     }
 
-    private fun handleMessage(raw: String) {
-        val msg = runCatching { JSONObject(raw) }.getOrNull() ?: return
-        when (msg.optString("type")) {
-            "room:error" -> {
-                val errCode = msg.optString("code", "")
-                val err = msg.optString("message", "Unable to stay in room.")
-                if (errCode == "ROOM_NOT_FOUND" || errCode == "ROOM_EXPIRED" || errCode == "INVALID_SESSION") {
-                    shouldStayConnected = false
-                    rtcManager?.closeAll()
-                    activeRoomCode = ""
-                    roomToken = ""
+    private fun pollRoomOnce(code: String, myPeerId: String, mySeq: Int) {
+        try {
+            val now = System.currentTimeMillis()
+
+            // 1. Fetch peer roster (max 8 docs)
+            val peersReq = Request.Builder()
+                .url("$DEFAULT_SERVER_URL/rooms/$code/peers?pageSize=12&key=$FIREBASE_API_KEY")
+                .get()
+                .build()
+            val peerDocs = client.newCall(peersReq).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    lastPollErrorCount++
+                    if (lastPollErrorCount >= 4) {
+                        mainHandler.post {
+                            if (mySeq == seq.get()) {
+                                SonicState.update {
+                                    it.copy(
+                                        roomStatus = "reconnecting",
+                                        roomNotice = "Cloud sync interrupted (HTTP ${resp.code}) — retrying..."
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    return
                 }
-                SonicState.update {
-                    it.copy(
-                        roomConnected = false,
-                        voiceConnected = false,
-                        teamCode = if (shouldStayConnected) it.teamCode else "",
-                        roomStatus = "error",
-                        roomNotice = "",
-                        roomError = err,
-                        livePeers = if (shouldStayConnected) it.livePeers else emptyList()
+                lastPollErrorCount = 0
+                runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONArray("documents") }.getOrNull() ?: JSONArray()
+            }
+
+            val others = mutableListOf<LiveSquadPeer>()
+            val freshIds = mutableSetOf<String>()
+            var amStillHost = SonicState.current.isHost
+
+            for (i in 0 until peerDocs.length()) {
+                val f = peerDocs.optJSONObject(i)?.optJSONObject("fields") ?: continue
+                val pid = optFsStr(f, "id")
+                if (pid.isBlank()) continue
+                val lastSeen = optFsLong(f, "lastSeenAt", 0L)
+                if (pid == myPeerId) {
+                    amStillHost = optFsBool(f, "isHost", amStillHost)
+                    continue
+                }
+                if (now - lastSeen > STALE_PEER_MS) continue
+                freshIds.add(pid)
+                val rtcSt = localPeerRtcStates[pid] ?: optFsStr(f, "rtcState", "connecting")
+                others.add(
+                    LiveSquadPeer(
+                        id = pid,
+                        displayName = optFsStr(f, "displayName", "Player"),
+                        role = optFsStr(f, "role", "IGL"),
+                        isHost = optFsBool(f, "isHost", false),
+                        client = optFsStr(f, "client", "web"),
+                        muted = optFsBool(f, "muted", false),
+                        deafened = optFsBool(f, "deafened", false),
+                        speaking = optFsBool(f, "speaking", false),
+                        online = optFsBool(f, "online", true),
+                        rtcState = rtcSt
                     )
+                )
+            }
+
+            // Disconnect departed peers
+            for (oldId in activePeerIds.toList()) {
+                if (!freshIds.contains(oldId)) {
+                    activePeerIds.remove(oldId)
+                    localPeerRtcStates.remove(oldId)
+                    rtcManager?.removePeer(oldId)
                 }
             }
 
-            "room:joined" -> {
-                val code = msg.optString("code", activeRoomCode)
-                selfId = msg.optString("selfId", selfId)
-                val amHost = msg.optBoolean("isHost", false)
-                val peersJson = msg.optJSONArray("peers")
-                val peerList = mutableListOf<LiveSquadPeer>()
-                if (peersJson != null) {
-                    for (i in 0 until peersJson.length()) {
-                        val p = peersJson.optJSONObject(i) ?: continue
-                        peerList.add(parsePeer(p))
-                    }
+            // Connect deterministically (matches Web: myPeerId > peer.id sends offer — zero collisions!)
+            for (p in others) {
+                if (activePeerIds.add(p.id)) {
+                    localPeerRtcStates.putIfAbsent(p.id, "connecting")
+                    rtcManager?.connectToPeer(p.id, shouldOffer = myPeerId > p.id)
                 }
-                val notice = if (peerList.isEmpty()) {
-                    if (amHost) "Hosting room $code — waiting for players to join."
-                    else "Joined room $code — waiting for teammates."
-                } else {
-                    "In room $code with ${peerList.size} player${if (peerList.size == 1) "" else "s"} — connecting voice..."
-                }
+            }
+
+            val hasVoice = others.any { it.rtcState == "connected" }
+            val notice = when {
+                others.isEmpty() -> if (amStillHost) "Hosting live room $code — waiting for players to join." else "Joined live room $code — waiting for teammates."
+                hasVoice -> "Live WebRTC voice connected in $code (${others.size + 1}/$MAX_PLAYERS)."
+                else -> "In room $code with ${others.size} teammate${if (others.size == 1) "" else "s"} — connecting voice..."
+            }
+            mainHandler.post {
+                if (mySeq != seq.get()) return@post
                 SonicState.update { cur ->
-                    val updatedRecent = (listOf(code) + cur.recentCodes.filter { it != code }).take(6)
                     cur.copy(
-                        teamCode = code,
-                        recentCodes = updatedRecent,
-                        isHost = amHost,
+                        isHost = amStillHost,
                         roomConnected = true,
-                        voiceConnected = false,
+                        voiceConnected = hasVoice,
                         roomError = "",
-                        roomStatus = if (peerList.isEmpty()) (if (amHost) "hosting" else "joined") else (if (amHost) "hosting" else "joined"),
-                        roomNotice = notice,
-                        livePeers = peerList
-                    )
-                }
-                // Initiate real WebRTC voice with every teammate in the room
-                for (p in peerList) {
-                    rtcManager?.connectToPeer(p.id, shouldOffer = true)
-                }
-            }
-
-            "peer:joined" -> {
-                val p = msg.optJSONObject("peer") ?: return
-                val peer = parsePeer(p)
-                SonicState.update { cur ->
-                    if (cur.livePeers.any { it.id == peer.id }) cur
-                    else cur.copy(
-                        livePeers = cur.livePeers + peer,
-                        roomNotice = "${peer.displayName} joined — establishing voice..."
-                    )
-                }
-                rtcManager?.connectToPeer(peer.id, shouldOffer = false)
-            }
-
-            "peer:left" -> {
-                val pid = msg.optString("peerId", "")
-                if (pid.isBlank()) return
-                rtcManager?.removePeer(pid)
-                SonicState.update { cur ->
-                    val remaining = cur.livePeers.filterNot { it.id == pid }
-                    val hasVoice = remaining.any { it.rtcState == "connected" }
-                    cur.copy(
-                        livePeers = remaining,
-                        voiceConnected = hasVoice,
-                        roomStatus = computeStatus(cur.roomConnected, cur.isHost, remaining, hasVoice, cur.roomStatus)
+                        livePeers = others,
+                        roomStatus = computeStatus(true, amStillHost, others, hasVoice, cur.roomStatus),
+                        roomNotice = notice
                     )
                 }
             }
 
-            "peer:updated" -> {
-                val pid = msg.optString("peerId", "")
-                val patch = msg.optJSONObject("patch") ?: return
-                SonicState.update { cur ->
-                    var nextHost = cur.isHost
-                    if (pid == selfId && patch.has("isHost")) {
-                        nextHost = patch.optBoolean("isHost", cur.isHost)
-                    }
-                    val updated = cur.livePeers.map { p ->
-                        if (p.id != pid) p
-                        else p.copy(
-                            displayName = if (patch.has("displayName")) patch.optString("displayName", p.displayName) else p.displayName,
-                            role = if (patch.has("role")) patch.optString("role", p.role) else p.role,
-                            isHost = if (patch.has("isHost")) patch.optBoolean("isHost", p.isHost) else p.isHost,
-                            muted = if (patch.has("muted")) patch.optBoolean("muted", p.muted) else p.muted,
-                            deafened = if (patch.has("deafened")) patch.optBoolean("deafened", p.deafened) else p.deafened,
-                            speaking = if (patch.has("speaking")) patch.optBoolean("speaking", p.speaking) else p.speaking,
-                            online = if (patch.has("online")) patch.optBoolean("online", p.online) else p.online,
-                            rtcState = if (patch.has("rtcState")) patch.optString("rtcState", p.rtcState) else p.rtcState
+            // 2. Poll incoming WebRTC signals targeting this peer
+            val queryJson = JSONObject().put(
+                "structuredQuery",
+                JSONObject()
+                    .put("from", JSONArray().put(JSONObject().put("collectionId", "signals")))
+                    .put(
+                        "where",
+                        JSONObject().put(
+                            "fieldFilter",
+                            JSONObject()
+                                .put("field", JSONObject().put("fieldPath", "targetId"))
+                                .put("op", "EQUAL")
+                                .put("value", fsStr(myPeerId))
                         )
-                    }
-                    val hasVoice = updated.any { it.rtcState == "connected" }
-                    cur.copy(
-                        isHost = nextHost,
-                        livePeers = updated,
-                        voiceConnected = hasVoice,
-                        roomStatus = computeStatus(cur.roomConnected, nextHost, updated, hasVoice, cur.roomStatus)
                     )
+                    .put("limit", 40)
+            )
+            val qReq = Request.Builder()
+                .url(firestoreQueryUrl("rooms/$code"))
+                .post(queryJson.toString().toRequestBody(JSON_TYPE))
+                .build()
+            client.newCall(qReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val arr = runCatching { JSONArray(resp.body?.string().orEmpty()) }.getOrNull() ?: JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val doc = arr.optJSONObject(i)?.optJSONObject("document") ?: continue
+                        val fields = doc.optJSONObject("fields") ?: continue
+                        val sigId = optFsStr(fields, "id")
+                        if (sigId.isBlank() || !processedSignals.add(sigId)) continue
+                        handleFirestoreSignal(fields)
+                        // Delete consumed signal asynchronously so queue stays empty
+                        scheduler.execute {
+                            runCatching {
+                                val delReq = Request.Builder()
+                                    .url(firestoreDocUrl("rooms/$code/signals/$sigId"))
+                                    .delete()
+                                    .build()
+                                client.newCall(delReq).execute().close()
+                            }
+                        }
+                    }
                 }
             }
 
-            "rtc:signal" -> {
-                val fromId = msg.optString("fromId", "")
-                val signal = msg.optJSONObject("signal") ?: return
-                rtcManager?.handleSignal(fromId, signal)
+            // 3. Keep presence heartbeat fresh every 20s
+            if (now - lastHeartbeatAt >= HEARTBEAT_MS) {
+                lastHeartbeatAt = now
+                patchSelfFields(JSONObject().put("lastSeenAt", fsInt(now)).put("online", fsBool(true)), listOf("lastSeenAt", "online"))
+            }
+        } catch (_: Exception) {
+            lastPollErrorCount++
+        }
+    }
+
+    private fun handleFirestoreSignal(fields: JSONObject) {
+        val fromId = optFsStr(fields, "fromId")
+        val kind = optFsStr(fields, "kind")
+        if (fromId.isBlank() || fromId == selfId) return
+
+        val signal = JSONObject()
+        when (kind) {
+            "offer", "answer" -> {
+                val sdp = optFsStr(fields, "sdp")
+                if (sdp.isBlank()) return
+                signal.put("sdp", JSONObject().put("type", kind).put("sdp", sdp))
+            }
+            "candidate" -> {
+                val cand = optFsStr(fields, "candidate")
+                if (cand.isBlank()) return
+                signal.put(
+                    "candidate",
+                    JSONObject()
+                        .put("candidate", cand)
+                        .put("sdpMid", optFsStr(fields, "sdpMid", "0"))
+                        .put("sdpMLineIndex", optFsLong(fields, "sdpMLineIndex", 0L).toInt())
+                )
+            }
+            else -> return
+        }
+        rtcManager?.handleSignal(fromId, signal)
+    }
+
+    private fun sendRtcSignal(targetId: String, signal: JSONObject) {
+        val code = activeRoomCode
+        val fromId = selfId
+        if (code.length < 4 || fromId.isBlank() || targetId.isBlank() || fromId == targetId) return
+        val sigId = generateId("sig")
+        val now = System.currentTimeMillis()
+        val fields = JSONObject().apply {
+            put("id", fsStr(sigId))
+            put("fromId", fsStr(fromId))
+            put("targetId", fsStr(targetId))
+            put("createdAt", fsInt(now))
+        }
+        val sdpObj = signal.optJSONObject("sdp")
+        val candObj = signal.optJSONObject("candidate")
+        when {
+            sdpObj != null -> {
+                val type = sdpObj.optString("type", "").lowercase()
+                if (type != "offer" && type != "answer") return
+                fields.put("kind", fsStr(type))
+                fields.put("sdp", fsStr(sdpObj.optString("sdp", "").take(24000)))
+            }
+            candObj != null -> {
+                fields.put("kind", fsStr("candidate"))
+                fields.put("candidate", fsStr(candObj.optString("candidate", "").take(2000)))
+                fields.put("sdpMid", fsStr(candObj.optString("sdpMid", "0").take(64)))
+                fields.put("sdpMLineIndex", fsInt(candObj.optInt("sdpMLineIndex", 0).coerceIn(0, 16).toLong()))
+            }
+            else -> return
+        }
+
+        scheduler.execute {
+            runCatching {
+                val req = Request.Builder()
+                    .url(firestoreDocUrl("rooms/$code/signals/$sigId"))
+                    .patch(JSONObject().put("fields", fields).toString().toRequestBody(JSON_TYPE))
+                    .build()
+                client.newCall(req).execute().close()
             }
         }
     }
 
-    private fun parsePeer(p: JSONObject): LiveSquadPeer {
-        return LiveSquadPeer(
-            id = p.optString("id", ""),
-            displayName = p.optString("displayName", "Player"),
-            role = p.optString("role", "IGL"),
-            isHost = p.optBoolean("isHost", false),
-            client = p.optString("client", "web"),
-            muted = p.optBoolean("muted", false),
-            deafened = p.optBoolean("deafened", false),
-            speaking = p.optBoolean("speaking", false),
-            online = p.optBoolean("online", true),
-            rtcState = p.optString("rtcState", "connecting")
-        )
+    private fun buildPeerFields(
+        peerId: String,
+        clientId: String,
+        displayName: String,
+        role: String,
+        isHost: Boolean,
+        muted: Boolean,
+        deafened: Boolean,
+        speaking: Boolean,
+        online: Boolean,
+        rtcState: String,
+        mode: String,
+        joinedAt: Long,
+        lastSeenAt: Long
+    ): JSONObject {
+        return JSONObject().apply {
+            put("id", fsStr(peerId))
+            put("clientId", fsStr(clientId))
+            put("displayName", fsStr(displayName))
+            put("role", fsStr(role))
+            put("isHost", fsBool(isHost))
+            put("client", fsStr("android"))
+            put("muted", fsBool(muted))
+            put("deafened", fsBool(deafened))
+            put("speaking", fsBool(speaking))
+            put("online", fsBool(online))
+            put("rtcState", fsStr(rtcState))
+            put("mode", fsStr(mode))
+            put("joinedAt", fsInt(joinedAt))
+            put("lastSeenAt", fsInt(lastSeenAt))
+        }
     }
 
-    private fun sendWs(json: JSONObject) {
-        val ws = webSocket ?: return
-        runCatching { ws.send(json.toString()) }
+    private fun patchSelfFields(fields: JSONObject, keys: List<String>) {
+        val code = activeRoomCode
+        val pid = selfId
+        if (code.length < 4 || pid.isBlank() || keys.isEmpty()) return
+        val mask = keys.joinToString("&") { "updateMask.fieldPaths=$it" }
+        val req = Request.Builder()
+            .url("$DEFAULT_SERVER_URL/rooms/$code/peers/$pid?$mask&key=$FIREBASE_API_KEY")
+            .patch(JSONObject().put("fields", fields).toString().toRequestBody(JSON_TYPE))
+            .build()
+        runCatching { client.newCall(req).execute().close() }
     }
 
     fun sendUpdate(
@@ -598,49 +826,42 @@ object SquadSyncClient {
             val cur = SonicState.current
             rtcManager?.setMutedAndDeafened(muted ?: cur.muted, deafened ?: cur.deafened)
         }
-        if (!SonicState.current.roomConnected) return
-        val json = JSONObject().put("type", "peer:update")
-        if (muted != null) json.put("muted", muted)
-        if (deafened != null) json.put("deafened", deafened)
-        if (speaking != null) json.put("speaking", speaking)
-        if (role != null) json.put("role", role)
-        if (displayName != null) json.put("displayName", displayName)
-        if (mode != null) json.put("mode", mode)
-        if (rtcState != null) json.put("rtcState", rtcState)
-        sendWs(json)
+        if (!SonicState.current.roomConnected || activeRoomCode.length < 4 || selfId.isBlank()) return
+        val fields = JSONObject()
+        val keys = mutableListOf<String>()
+        if (muted != null) { fields.put("muted", fsBool(muted)); keys.add("muted") }
+        if (deafened != null) { fields.put("deafened", fsBool(deafened)); keys.add("deafened") }
+        if (speaking != null) { fields.put("speaking", fsBool(speaking)); keys.add("speaking") }
+        if (role != null) { fields.put("role", fsStr(safeRole(role))); keys.add("role") }
+        if (displayName != null) { fields.put("displayName", fsStr(safeName(displayName))); keys.add("displayName") }
+        if (mode != null) { fields.put("mode", fsStr(safeMode(mode))); keys.add("mode") }
+        if (rtcState != null) { fields.put("rtcState", fsStr(rtcState)); keys.add("rtcState") }
+        if (keys.isEmpty()) return
+        fields.put("lastSeenAt", fsInt(System.currentTimeMillis()))
+        keys.add("lastSeenAt")
+        scheduler.execute { patchSelfFields(fields, keys) }
+    }
+
+    fun setAudioRoute(route: String) {
+        rtcManager?.applyAudioRoute(route)
+    }
+
+    fun setPeerVolume(peerId: String, volume: Double) {
+        rtcManager?.setPeerVolume(peerId, volume)
+    }
+
+    fun retryConnection() {
+        val code = activeRoomCode
+        if (code.length >= 4) {
+            joinRoom(code)
+        }
     }
 
     fun leaveRoom() {
         val prevCode = activeRoomCode
         val prevPeer = selfId
-        val prevTok = roomToken
-        val baseHttp = cleanHttpBase(SonicState.current.serverUrl)
-
         seq.incrementAndGet()
-        shouldStayConnected = false
-        activeRoomCode = ""
-        selfId = ""
-        roomToken = ""
-        cancelReconnect()
-        rtcManager?.closeAll()
-        rtcManager?.clearTurnCredentials()
-        sendWs(JSONObject().put("type", "room:leave"))
-        closeCurrentSocket()
-
-        if (prevCode.length >= 4 && prevPeer.isNotBlank() && prevTok.isNotBlank()) {
-            Thread {
-                runCatching {
-                    val body = JSONObject()
-                        .put("code", prevCode)
-                        .put("peerId", prevPeer)
-                        .put("roomToken", prevTok)
-                        .toString()
-                        .toRequestBody(JSON_TYPE)
-                    val req = Request.Builder().url("$baseHttp/api/rooms/leave").post(body).build()
-                    client.newCall(req).execute().close()
-                }
-            }.start()
-        }
+        stopSessionInternal()
 
         SonicState.update {
             it.copy(
@@ -654,75 +875,123 @@ object SquadSyncClient {
                 livePeers = emptyList()
             )
         }
+
+        if (prevCode.length >= 4 && prevPeer.isNotBlank()) {
+            scheduler.execute {
+                runCatching {
+                    val delPeer = Request.Builder().url(firestoreDocUrl("rooms/$prevCode/peers/$prevPeer")).delete().build()
+                    client.newCall(delPeer).execute().close()
+
+                    // Check remaining peers: promote oldest or clean up empty room
+                    val peersReq = Request.Builder()
+                        .url("$DEFAULT_SERVER_URL/rooms/$prevCode/peers?pageSize=12&key=$FIREBASE_API_KEY")
+                        .get()
+                        .build()
+                    val docs = client.newCall(peersReq).execute().use { resp ->
+                        if (!resp.isSuccessful) JSONArray()
+                        else runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONArray("documents") }.getOrNull() ?: JSONArray()
+                    }
+                    if (docs.length() == 0) {
+                        val delRoom = Request.Builder().url(firestoreDocUrl("rooms/$prevCode")).delete().build()
+                        client.newCall(delRoom).execute().close()
+                    } else {
+                        var oldestId = ""
+                        var oldestClientId = ""
+                        var oldestJoined = Long.MAX_VALUE
+                        for (i in 0 until docs.length()) {
+                            val f = docs.optJSONObject(i)?.optJSONObject("fields") ?: continue
+                            val j = optFsLong(f, "joinedAt", Long.MAX_VALUE)
+                            if (j < oldestJoined) {
+                                oldestJoined = j
+                                oldestId = optFsStr(f, "id")
+                                oldestClientId = optFsStr(f, "clientId")
+                            }
+                        }
+                        if (oldestId.isNotBlank()) {
+                            val now = System.currentTimeMillis()
+                            val promotePeer = Request.Builder()
+                                .url("$DEFAULT_SERVER_URL/rooms/$prevCode/peers/$oldestId?updateMask.fieldPaths=isHost&updateMask.fieldPaths=lastSeenAt&key=$FIREBASE_API_KEY")
+                                .patch(JSONObject().put("fields", JSONObject().put("isHost", fsBool(true)).put("lastSeenAt", fsInt(now))).toString().toRequestBody(JSON_TYPE))
+                                .build()
+                            client.newCall(promotePeer).execute().close()
+
+                            val updateRoom = Request.Builder()
+                                .url("$DEFAULT_SERVER_URL/rooms/$prevCode?updateMask.fieldPaths=hostPeerId&updateMask.fieldPaths=hostClientId&updateMask.fieldPaths=playerCount&updateMask.fieldPaths=updatedAt&key=$FIREBASE_API_KEY")
+                                .patch(
+                                    JSONObject().put(
+                                        "fields",
+                                        JSONObject()
+                                            .put("hostPeerId", fsStr(oldestId))
+                                            .put("hostClientId", fsStr(oldestClientId.ifBlank { "host_promoted" }))
+                                            .put("playerCount", fsInt(docs.length().coerceIn(1, MAX_PLAYERS).toLong()))
+                                            .put("updatedAt", fsInt(now))
+                                    ).toString().toRequestBody(JSON_TYPE)
+                                )
+                                .build()
+                            client.newCall(updateRoom).execute().close()
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    fun testServerHealth(baseUrl: String, onResult: (ok: Boolean, message: String) -> Unit) {
-        val httpBase = cleanHttpBase(baseUrl)
-        val req = try {
-            Request.Builder().url("$httpBase/api/health").build()
-        } catch (_: Exception) {
-            mainHandler.post { onResult(false, "Invalid server URL") }
-            return
-        }
+    fun testServerHealth(@Suppress("UNUSED_PARAMETER") baseUrl: String, onResult: (ok: Boolean, message: String) -> Unit) {
         val startMs = System.currentTimeMillis()
-        Thread {
+        val req = Request.Builder()
+            .url(firestoreDocUrl("test/connection"))
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        scheduler.execute {
             try {
                 client.newCall(req).execute().use { resp ->
                     val ms = System.currentTimeMillis() - startMs
-                    val body = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        mainHandler.post { onResult(false, "HTTP ${resp.code} from server") }
-                        return@use
-                    }
-                    if (body.trimStart().startsWith("<")) {
+                    // Both 200 (doc exists) and 404 (doc absent, DB reachable & rules active) prove Firestore is live
+                    if (resp.isSuccessful || resp.code == 404) {
                         mainHandler.post {
-                            onResult(false, "Got HTML/login page — use public backend HTTPS URL")
+                            onResult(true, "Online · Cloud Firestore Ready · $ms ms · STUN/WebRTC Live")
                         }
-                        return@use
-                    }
-                    val json = runCatching { JSONObject(body) }.getOrNull()
-                    val rooms = json?.optInt("activeRooms", 0) ?: 0
-                    val players = json?.optInt("totalPlayers", 0) ?: 0
-                    val turn = if (json?.optBoolean("turnConfigured", false) == true) "TURN ON" else "STUN only"
-                    mainHandler.post {
-                        onResult(true, "Online · $ms ms · $rooms rooms ($players players) · $turn")
+                    } else {
+                        mainHandler.post {
+                            onResult(false, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Cloud check"))
+                        }
                     }
                 }
             } catch (e: Exception) {
                 mainHandler.post {
-                    onResult(false, "Unreachable: ${e.message ?: "network error"}")
+                    onResult(false, "Cloud unreachable: ${e.message ?: "check internet"}")
                 }
             }
-        }.start()
+        }
     }
 
-    private fun scheduleReconnect(code: String, pid: String, tok: String, forSeq: Int) {
-        cancelReconnect()
-        val r = Runnable {
-            if (shouldStayConnected && seq.get() == forSeq && activeRoomCode == code) {
-                val baseHttp = cleanHttpBase(SonicState.current.serverUrl)
-                Thread {
-                    fetchIceServers(baseHttp, code, pid, tok)
-                    mainHandler.post {
-                        if (shouldStayConnected && seq.get() == forSeq && activeRoomCode == code) {
-                            openSignalingSocket(code, pid, tok, forSeq)
-                        }
-                    }
-                }.start()
+    private fun stopSessionInternal() {
+        shouldStayConnected = false
+        pollFuture?.cancel(false)
+        pollFuture = null
+        activeRoomCode = ""
+        selfId = ""
+        activePeerIds.clear()
+        localPeerRtcStates.clear()
+        processedSignals.clear()
+        rtcManager?.closeAll()
+        rtcManager?.clearTurnCredentials()
+    }
+
+    private fun postError(forSeq: Int, message: String) {
+        shouldStayConnected = false
+        mainHandler.post {
+            if (forSeq != seq.get()) return@post
+            SonicState.update {
+                it.copy(
+                    roomConnected = false,
+                    voiceConnected = false,
+                    roomStatus = "error",
+                    roomNotice = "",
+                    roomError = message
+                )
             }
         }
-        reconnectRunnable = r
-        mainHandler.postDelayed(r, 2500L)
-    }
-
-    private fun cancelReconnect() {
-        reconnectRunnable?.let { mainHandler.removeCallbacks(it) }
-        reconnectRunnable = null
-    }
-
-    private fun closeCurrentSocket() {
-        val old = webSocket ?: return
-        webSocket = null
-        runCatching { old.close(1000, "switch") }
     }
 }

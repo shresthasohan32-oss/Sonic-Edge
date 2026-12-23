@@ -362,7 +362,7 @@
                                     android:layout_height="52dp"
                                     android:layout_weight="1"
                                     android:gravity="center"
-                                    android:text="100%\nOffline"
+                                    android:text="Live\nOnline"
                                     android:textColor="#E2E8F0"
                                     android:textSize="10sp"
                                     android:background="@drawable/bg_tile" />
@@ -1336,7 +1336,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Offline · Tap Host or Join to sync live with squad"
+                            android:text="Cloud Ready · Tap Host or Join to connect live with squad"
                             android:textColor="#94A3B8"
                             android:textSize="11sp" />
 

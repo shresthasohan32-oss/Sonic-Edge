@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "SquadRoom": {
+      "title": "SquadRoom",
+      "description": "Live online voice chat squad room shared across Web browsers and native Android APKs.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 8,
+          "pattern": "^[A-Z0-9]{4,8}$",
+          "description": "Unique uppercase room code."
+        },
+        "hostPeerId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Peer ID of the current room host."
+        },
+        "hostClientId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Persistent client ID of the current host."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "closed"],
+          "description": "Room lifecycle state."
+        },
+        "maxPlayers": {
+          "type": "integer",
+          "description": "Maximum allowed players per room (8)."
+        },
+        "playerCount": {
+          "type": "integer",
+          "description": "Current number of active peers in the room."
+        },
+        "createdAt": {
+          "type": "integer",
+          "description": "Room creation epoch timestamp in milliseconds."
+        },
+        "updatedAt": {
+          "type": "integer",
+          "description": "Last room update epoch timestamp in milliseconds."
+        },
+        "expiresAt": {
+          "type": "integer",
+          "description": "Room expiry epoch timestamp in milliseconds."
+        }
+      },
+      "required": [
+        "code",
+        "hostPeerId",
+        "hostClientId",
+        "status",
+        "maxPlayers",
+        "playerCount",
+        "createdAt",
+        "updatedAt",
+        "expiresAt"
+      ]
+    },
+    "SquadPeer": {
+      "title": "SquadPeer",
+      "description": "Member state inside an online squad room.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "role": {
+          "type": "string",
+          "enum": ["IGL", "Rusher", "Sniper", "Support"]
+        },
+        "isHost": {
+          "type": "boolean"
+        },
+        "client": {
+          "type": "string",
+          "enum": ["web", "android"]
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "deafened": {
+          "type": "boolean"
+        },
+        "speaking": {
+          "type": "boolean"
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "rtcState": {
+          "type": "string",
+          "enum": ["connecting", "connected", "failed"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["tournament", "headphone", "lowResource", "voiceFocus", "balanced", "custom", "voice", "music"]
+        },
+        "joinedAt": {
+          "type": "integer"
+        },
+        "lastSeenAt": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "clientId",
+        "displayName",
+        "role",
+        "isHost",
+        "client",
+        "muted",
+        "deafened",
+        "speaking",
+        "online",
+        "rtcState",
+        "mode",
+        "joinedAt",
+        "lastSeenAt"
+      ]
+    },
+    "RtcSignal": {
+      "title": "RtcSignal",
+      "description": "Ephemeral WebRTC SDP offer/answer or ICE candidate relayed between peers in the same room.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["offer", "answer", "candidate"]
+        },
+        "sdp": {
+          "type": "string",
+          "maxLength": 24000
+        },
+        "candidate": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "sdpMid": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "sdpMLineIndex": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "integer"
+        }
+      },
+      "required": ["id", "fromId", "targetId", "kind", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "SquadRoom" },
+      "description": "Active online voice chat room keyed by exact uppercase room code (list denied to prevent room scraping)."
+    },
+    "/rooms/{roomCode}/peers/{peerId}": {
+      "schema": { "$ref": "SquadPeer" },
+      "description": "Players currently in the squad room (max 8)."
+    },
+    "/rooms/{roomCode}/signals/{signalId}": {
+      "schema": { "$ref": "RtcSignal" },
+      "description": "Temporary WebRTC SDP and ICE signaling messages scoped to the room."
+    }
+  }
+}

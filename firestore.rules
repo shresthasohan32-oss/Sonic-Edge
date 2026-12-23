@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 8 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isReasonableTs(ts) {
+      return ts is int && ts >= request.time.toMillis() - 600000 && ts <= request.time.toMillis() + 600000;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRoom(data, roomCode) {
+      return data.keys().hasAll([
+          'code', 'hostPeerId', 'hostClientId', 'status',
+          'maxPlayers', 'playerCount', 'createdAt', 'updatedAt', 'expiresAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'hostPeerId', 'hostClientId', 'status',
+          'maxPlayers', 'playerCount', 'createdAt', 'updatedAt', 'expiresAt'
+        ])
+        && data.code is string && data.code == roomCode && isValidRoomCode(data.code)
+        && isValidId(data.hostPeerId)
+        && isValidId(data.hostClientId)
+        && data.status is string && data.status in ['active', 'closed']
+        && data.maxPlayers is int && data.maxPlayers == 8
+        && data.playerCount is int && data.playerCount >= 0 && data.playerCount <= 8
+        && data.createdAt is int && data.createdAt > 1700000000000
+        && data.updatedAt is int && data.updatedAt >= data.createdAt
+        && data.expiresAt is int && data.expiresAt > data.createdAt && data.expiresAt <= data.createdAt + 86400000;
+    }
+
+    function isValidPeer(data, peerId) {
+      return data.keys().hasAll([
+          'id', 'clientId', 'displayName', 'role', 'isHost', 'client',
+          'muted', 'deafened', 'speaking', 'online', 'rtcState', 'mode',
+          'joinedAt', 'lastSeenAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'clientId', 'displayName', 'role', 'isHost', 'client',
+          'muted', 'deafened', 'speaking', 'online', 'rtcState', 'mode',
+          'joinedAt', 'lastSeenAt'
+        ])
+        && data.id is string && data.id == peerId && isValidId(data.id)
+        && isValidId(data.clientId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 24
+        && data.role is string && data.role in ['IGL', 'Rusher', 'Sniper', 'Support']
+        && data.isHost is bool
+        && data.client is string && data.client in ['web', 'android']
+        && data.muted is bool
+        && data.deafened is bool
+        && data.speaking is bool
+        && data.online is bool
+        && data.rtcState is string && data.rtcState in ['connecting', 'connected', 'failed']
+        && data.mode is string && data.mode in ['tournament', 'headphone', 'lowResource', 'voiceFocus', 'balanced', 'custom', 'voice', 'music']
+        && data.joinedAt is int && data.joinedAt > 1700000000000
+        && data.lastSeenAt is int && data.lastSeenAt >= data.joinedAt;
+    }
+
+    function isValidSignal(data, signalId) {
+      return data.keys().hasAll(['id', 'fromId', 'targetId', 'kind', 'createdAt'])
+        && data.keys().hasOnly(['id', 'fromId', 'targetId', 'kind', 'sdp', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'])
+        && data.id is string && data.id == signalId && isValidId(data.id)
+        && isValidId(data.fromId)
+        && isValidId(data.targetId)
+        && data.fromId != data.targetId
+        && data.kind is string && data.kind in ['offer', 'answer', 'candidate']
+        && (!('sdp' in data) || (data.sdp is string && data.sdp.size() <= 24000))
+        && (!('candidate' in data) || (data.candidate is string && data.candidate.size() <= 2000))
+        && (!('sdpMid' in data) || (data.sdpMid is string && data.sdpMid.size() <= 64))
+        && (!('sdpMLineIndex' in data) || (data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 16))
+        && data.createdAt is int && data.createdAt > 1700000000000;
+    }
+
+    // Read-only health/connectivity probe document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Squad Rooms: direct lookup by exact room code only (no list/scraping)
+    match /rooms/{roomCode} {
+      allow get: if isValidRoomCode(roomCode);
+      allow list: if false;
+
+      allow create: if isValidRoomCode(roomCode)
+        && isValidRoom(incoming(), roomCode)
+        && incoming().status == 'active'
+        && incoming().playerCount == 1
+        && isReasonableTs(incoming().createdAt)
+        && isReasonableTs(incoming().updatedAt);
+
+      allow update: if isValidRoomCode(roomCode)
+        && isValidRoom(incoming(), roomCode)
+        && existing().status == 'active'
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().maxPlayers == existing().maxPlayers
+        && isReasonableTs(incoming().updatedAt)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'hostPeerId', 'hostClientId', 'status', 'playerCount', 'updatedAt', 'expiresAt'
+        ]);
+
+      allow delete: if isValidRoomCode(roomCode);
+
+      // Room Peers subcollection (bounded by parent room maxPlayers == 8)
+      match /peers/{peerId} {
+        allow get: if isValidRoomCode(roomCode) && isValidId(peerId);
+        allow list: if isValidRoomCode(roomCode)
+          && exists(/databases/$(database)/documents/rooms/$(roomCode));
+
+        allow create: if isValidRoomCode(roomCode)
+          && isValidId(peerId)
+          && isValidPeer(incoming(), peerId)
+          && isReasonableTs(incoming().joinedAt)
+          && isReasonableTs(incoming().lastSeenAt)
+          && exists(/databases/$(database)/documents/rooms/$(roomCode))
+          && get(/databases/$(database)/documents/rooms/$(roomCode)).data.status == 'active'
+          && get(/databases/$(database)/documents/rooms/$(roomCode)).data.playerCount <= 8;
+
+        allow update: if isValidRoomCode(roomCode)
+          && isValidId(peerId)
+          && isValidPeer(incoming(), peerId)
+          && incoming().id == existing().id
+          && incoming().clientId == existing().clientId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().client == existing().client
+          && isReasonableTs(incoming().lastSeenAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'role', 'isHost', 'muted', 'deafened',
+            'speaking', 'online', 'rtcState', 'mode', 'lastSeenAt'
+          ]);
+
+        allow delete: if isValidRoomCode(roomCode) && isValidId(peerId);
+      }
+
+      // Ephemeral WebRTC SDP & ICE Signaling subcollection
+      match /signals/{signalId} {
+        allow get: if isValidRoomCode(roomCode) && isValidId(signalId);
+        allow list: if isValidRoomCode(roomCode)
+          && exists(/databases/$(database)/documents/rooms/$(roomCode));
+
+        allow create: if isValidRoomCode(roomCode)
+          && isValidId(signalId)
+          && isValidSignal(incoming(), signalId)
+          && isReasonableTs(incoming().createdAt)
+          && exists(/databases/$(database)/documents/rooms/$(roomCode))
+          && get(/databases/$(database)/documents/rooms/$(roomCode)).data.status == 'active';
+
+        allow update: if false;
+        allow delete: if isValidRoomCode(roomCode) && isValidId(signalId);
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 package com.sonicedge.voice.audio
 
 import android.content.Context
+import com.sonicedge.voice.squad.SquadSyncClient
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -60,7 +61,7 @@ data class SonicConfig(
     val role: String = "IGL",
     val clientId: String = "",
     val teamCode: String = "", // ONLY set by real backend host/join response — never faked locally
-    val serverUrl: String = "https://ais-pre-63ekfcbmvculm7wruokflu-707083037206.asia-east1.run.app",
+    val serverUrl: String = SquadSyncClient.DEFAULT_SERVER_URL,
     val audioRoute: String = "speaker", // speaker | earpiece | bluetooth
     val turnConfigured: Boolean = false,
     val roomConnected: Boolean = false,
@@ -149,7 +150,11 @@ object SonicState {
             role = p.getString("role", "IGL") ?: "IGL",
             audioRoute = p.getString("audio_route", "speaker") ?: "speaker",
             teamCode = "", // Never show a fake offline room code on boot
-            serverUrl = p.getString("server_url", current.serverUrl)?.ifBlank { current.serverUrl } ?: current.serverUrl,
+            serverUrl = run {
+                val saved = p.getString("server_url", current.serverUrl)?.ifBlank { current.serverUrl } ?: current.serverUrl
+                if (saved.contains("ais-pre-") || saved.contains("ais-dev-")) SquadSyncClient.DEFAULT_SERVER_URL
+                else SquadSyncClient.cleanHttpBase(saved)
+            },
             recentCodes = recent,
             members = members
         )
