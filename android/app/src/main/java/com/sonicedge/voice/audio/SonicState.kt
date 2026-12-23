@@ -1,8 +1,8 @@
 package com.sonicedge.voice.audio
 
 import android.content.Context
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArraySet
-import kotlin.random.Random
 
 data class SquadMember(
     val name: String,
@@ -18,7 +18,9 @@ data class LiveSquadPeer(
     val client: String = "web",
     val muted: Boolean = false,
     val deafened: Boolean = false,
-    val speaking: Boolean = false
+    val speaking: Boolean = false,
+    val online: Boolean = true,
+    val rtcState: String = "connecting" // connecting | connected | failed
 )
 
 data class SonicConfig(
@@ -50,18 +52,23 @@ data class SonicConfig(
     val overlayActive: Boolean = false,
     val overlaySizeDp: Int = 44,
     val overlayAlphaPct: Int = 95,
-    val overlayCorner: String = "top-left", // top-left | top-right | bottom-left | bottom-right
+    val overlayCorner: String = "top-left",
     val overlayLocked: Boolean = false,
     val overlayAutoHide: Boolean = false,
     val language: String = "en",
     val callsign: String = "Player",
     val role: String = "IGL",
-    val teamCode: String = "SE492X",
+    val clientId: String = "",
+    val teamCode: String = "", // ONLY set by real backend host/join response — never faked locally
     val serverUrl: String = "https://ais-pre-63ekfcbmvculm7wruokflu-707083037206.asia-east1.run.app",
+    val audioRoute: String = "speaker", // speaker | earpiece | bluetooth
+    val turnConfigured: Boolean = false,
     val roomConnected: Boolean = false,
+    val voiceConnected: Boolean = false, // TRUE only when >= 1 real WebRTC PeerConnection is connected
     val isHost: Boolean = false,
-    val roomStatus: String = "disconnected", // disconnected | connecting | connected | reconnecting | error
+    val roomStatus: String = "offline", // offline | connecting | hosting | joined | connected | reconnecting | error
     val roomNotice: String = "",
+    val roomError: String = "",
     val livePeers: List<LiveSquadPeer> = emptyList(),
     val recentCodes: List<String> = emptyList(),
     val members: List<SquadMember> = emptyList(),
@@ -73,20 +80,11 @@ data class SonicConfig(
 
 object SonicState {
     private const val PREFS = "sonic_edge_prefs"
-    private const val CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
     private val listeners = CopyOnWriteArraySet<(SonicConfig) -> Unit>()
 
     @Volatile
     var current: SonicConfig = SonicConfig()
         private set
-
-    fun generateTeamCode(): String {
-        val sb = StringBuilder(6)
-        repeat(6) {
-            sb.append(CODE_ALPHABET[Random.nextInt(CODE_ALPHABET.length)])
-        }
-        return sb.toString()
-    }
 
     private fun encodeMembers(list: List<SquadMember>): String {
         return list.joinToString("\n") { m ->
@@ -111,12 +109,16 @@ object SonicState {
 
     fun loadPrefs(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val savedCode = p.getString("team_code", "") ?: ""
-        val code = if (savedCode.length >= 4) savedCode else generateTeamCode()
+        var clientId = p.getString("client_id", "") ?: ""
+        if (clientId.length < 8) {
+            clientId = UUID.randomUUID().toString()
+            p.edit().putString("client_id", clientId).apply()
+        }
         val recentRaw = p.getString("recent_codes", "") ?: ""
         val recent = recentRaw.split(",").map { it.trim().uppercase() }.filter { it.length >= 4 }.take(6)
         val members = decodeMembers(p.getString("team_members", "") ?: "")
         current = current.copy(
+            clientId = clientId,
             nsEnabled = p.getBoolean("ns", true),
             aecEnabled = p.getBoolean("aec", true),
             agcEnabled = p.getBoolean("agc", true),
@@ -124,7 +126,7 @@ object SonicState {
             micBoostDb = p.getInt("mic_boost", 0).coerceIn(0, 18),
             limiterEnabled = p.getBoolean("limiter", true),
             highPassHz = p.getInt("hp_hz", 110).coerceIn(40, 250),
-            monitorEnabled = false, // Always start OFF to prevent speaker feedback
+            monitorEnabled = false,
             voiceChanger = p.getString("voice_fx", "normal") ?: "normal",
             footstepClarityPct = p.getInt("footstep", 65).coerceIn(0, 100),
             balancePct = p.getInt("balance", 0).coerceIn(-100, 100),
@@ -145,7 +147,8 @@ object SonicState {
             language = p.getString("lang", "en") ?: "en",
             callsign = p.getString("callsign", "Player") ?: "Player",
             role = p.getString("role", "IGL") ?: "IGL",
-            teamCode = code,
+            audioRoute = p.getString("audio_route", "speaker") ?: "speaker",
+            teamCode = "", // Never show a fake offline room code on boot
             serverUrl = p.getString("server_url", current.serverUrl)?.ifBlank { current.serverUrl } ?: current.serverUrl,
             recentCodes = recent,
             members = members
@@ -153,13 +156,15 @@ object SonicState {
     }
 
     fun resetPrefs(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        val cid = UUID.randomUUID().toString()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().putString("client_id", cid).apply()
         val keptRunning = current.running
         val keptOverlay = current.overlayActive
         current = SonicConfig(
             running = keptRunning,
             overlayActive = keptOverlay,
-            teamCode = generateTeamCode()
+            clientId = cid,
+            teamCode = ""
         )
         for (l in listeners) {
             l(current)
@@ -171,6 +176,7 @@ object SonicState {
         current = next
         if (persist && context != null) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("client_id", next.clientId)
                 .putBoolean("ns", next.nsEnabled)
                 .putBoolean("aec", next.aecEnabled)
                 .putBoolean("agc", next.agcEnabled)
@@ -198,7 +204,7 @@ object SonicState {
                 .putString("lang", next.language)
                 .putString("callsign", next.callsign)
                 .putString("role", next.role)
-                .putString("team_code", next.teamCode)
+                .putString("audio_route", next.audioRoute)
                 .putString("server_url", next.serverUrl)
                 .putString("recent_codes", next.recentCodes.take(6).joinToString(","))
                 .putString("team_members", encodeMembers(next.members))

@@ -214,13 +214,45 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private val routeViews by lazy {
+        mapOf(
+            "speaker" to findViewById<TextView>(R.id.route_speaker),
+            "earpiece" to findViewById<TextView>(R.id.route_earpiece),
+            "bluetooth" to findViewById<TextView>(R.id.route_bluetooth)
+        )
+    }
+
     private val stateListener: (SonicConfig) -> Unit = { cfg ->
         mainHandler.post { renderState(cfg) }
+    }
+
+    private fun ensureVoicePermissions(): Boolean {
+        val needed = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        return if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 102)
+            false
+        } else {
+            true
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SonicState.loadPrefs(this)
+        SquadSyncClient.init(this)
         setContentView(R.layout.activity_main)
 
         applySafeAreaInsets()
@@ -524,8 +556,28 @@ class MainActivity : AppCompatActivity() {
             if (!suppressControls) SonicState.update(this, persist = true) { it.copy(overlayLocked = checked) }
         }
 
-        // Live Squad Host / Join / Leave (exact-code sync with Web & Android)
+        // Audio output routing (Speaker / Earpiece / Bluetooth)
+        routeViews.forEach { (route, view) ->
+            view.setOnClickListener {
+                if (route == "bluetooth" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 103)
+                }
+                SonicState.update(this, persist = true) { it.copy(audioRoute = route) }
+                SquadSyncClient.setAudioRoute(route)
+            }
+        }
+
+        // Live Squad Host / Join / Leave (real REST API + WebSocket + WebRTC voice)
         findViewById<View>(R.id.btn_home_create_room).setOnClickListener {
+            if (SonicState.current.running) {
+                startService(Intent(this, SonicAudioService::class.java).apply { action = SonicAudioService.ACTION_STOP })
+            }
+            if (!ensureVoicePermissions()) {
+                Toast.makeText(this, "Grant Microphone permission, then tap Host again", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val custom = SquadSyncClient.normalizeCode(etHomeHostCode.text.toString())
             if (etHomeHostCode.text.isNotBlank() && custom.length < 4) {
                 Toast.makeText(this, "Custom host code must be 4–8 letters or numbers", Toast.LENGTH_SHORT).show()
@@ -533,11 +585,17 @@ class MainActivity : AppCompatActivity() {
             }
             SquadSyncClient.hostRoom(custom.ifEmpty { null })
             etHomeHostCode.setText("")
-            Toast.makeText(this, if (custom.isNotEmpty()) "Hosting room $custom..." else "Creating live squad room...", Toast.LENGTH_SHORT).show()
             selectTab(1)
         }
 
         findViewById<View>(R.id.btn_new_code).setOnClickListener {
+            if (SonicState.current.running) {
+                startService(Intent(this, SonicAudioService::class.java).apply { action = SonicAudioService.ACTION_STOP })
+            }
+            if (!ensureVoicePermissions()) {
+                Toast.makeText(this, "Grant Microphone permission, then tap Host again", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val custom = SquadSyncClient.normalizeCode(etVoiceHostCode.text.toString())
             if (etVoiceHostCode.text.isNotBlank() && custom.length < 4) {
                 Toast.makeText(this, "Custom host code must be 4–8 letters or numbers", Toast.LENGTH_SHORT).show()
@@ -545,10 +603,16 @@ class MainActivity : AppCompatActivity() {
             }
             SquadSyncClient.hostRoom(custom.ifEmpty { null })
             etVoiceHostCode.setText("")
-            Toast.makeText(this, if (custom.isNotEmpty()) "Hosting room $custom..." else "Creating live squad room...", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<View>(R.id.btn_home_join_code).setOnClickListener {
+            if (SonicState.current.running) {
+                startService(Intent(this, SonicAudioService::class.java).apply { action = SonicAudioService.ACTION_STOP })
+            }
+            if (!ensureVoicePermissions()) {
+                Toast.makeText(this, "Grant Microphone permission, then tap Join again", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val raw = SquadSyncClient.normalizeCode(etHomeJoinCode.text.toString())
             if (raw.length < 4) {
                 Toast.makeText(this, "Enter a valid 4–8 character room code", Toast.LENGTH_SHORT).show()
@@ -556,11 +620,17 @@ class MainActivity : AppCompatActivity() {
             }
             SquadSyncClient.joinRoom(raw)
             etHomeJoinCode.setText("")
-            Toast.makeText(this, "Joining exact room $raw...", Toast.LENGTH_SHORT).show()
             selectTab(1)
         }
 
         findViewById<View>(R.id.btn_voice_join).setOnClickListener {
+            if (SonicState.current.running) {
+                startService(Intent(this, SonicAudioService::class.java).apply { action = SonicAudioService.ACTION_STOP })
+            }
+            if (!ensureVoicePermissions()) {
+                Toast.makeText(this, "Grant Microphone permission, then tap Join again", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val raw = SquadSyncClient.normalizeCode(etVoiceJoinCode.text.toString())
             if (raw.length < 4) {
                 Toast.makeText(this, "Enter a valid 4–8 character room code", Toast.LENGTH_SHORT).show()
@@ -568,18 +638,20 @@ class MainActivity : AppCompatActivity() {
             }
             SquadSyncClient.joinRoom(raw)
             etVoiceJoinCode.setText("")
-            Toast.makeText(this, "Joining exact room $raw...", Toast.LENGTH_SHORT).show()
         }
 
         val leaveAction = View.OnClickListener {
             SquadSyncClient.leaveRoom()
-            Toast.makeText(this, "Left squad room", Toast.LENGTH_SHORT).show()
         }
         btnHomeLeaveRoom.setOnClickListener(leaveAction)
         btnVoiceLeave.setOnClickListener(leaveAction)
 
         findViewById<View>(R.id.btn_home_copy).setOnClickListener {
             val code = SonicState.current.teamCode
+            if (code.length < 4) {
+                Toast.makeText(this, "Host a room first to get a real code", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("SONIC EDGE Squad Code", code))
             Toast.makeText(this, "Copied $code", Toast.LENGTH_SHORT).show()
@@ -587,6 +659,10 @@ class MainActivity : AppCompatActivity() {
 
         val shareAction = View.OnClickListener {
             val cfg = SonicState.current
+            if (cfg.teamCode.length < 4) {
+                Toast.makeText(this, "Host a room first before sharing an invite", Toast.LENGTH_SHORT).show()
+                return@OnClickListener
+            }
             val base = cfg.serverUrl.trim().trimEnd('/').ifBlank { SquadSyncClient.DEFAULT_SERVER_URL }
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -890,8 +966,14 @@ class MainActivity : AppCompatActivity() {
                     if (idx > 0) leftMargin = (6 * dp).toInt()
                 }
                 setOnClickListener {
+                    if (SonicState.current.running) {
+                        startService(Intent(this@MainActivity, SonicAudioService::class.java).apply { action = SonicAudioService.ACTION_STOP })
+                    }
+                    if (!ensureVoicePermissions()) {
+                        Toast.makeText(this@MainActivity, "Grant Microphone permission, then tap the room chip again", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
                     SquadSyncClient.joinRoom(code)
-                    Toast.makeText(this@MainActivity, "Joining room $code...", Toast.LENGTH_SHORT).show()
                     selectTab(1)
                 }
             })
@@ -900,41 +982,53 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderRoster(cfg: SonicConfig) {
         val liveSig = cfg.livePeers.joinToString(",") {
-            "${it.id}:${it.displayName}:${it.role}:${it.isHost}:${it.client}:${it.muted}:${it.deafened}:${it.speaking}"
+            "${it.id}:${it.displayName}:${it.role}:${it.isHost}:${it.client}:${it.muted}:${it.deafened}:${it.speaking}:${it.online}:${it.rtcState}"
         }
         val manualSig = cfg.members.joinToString(",") { "${it.name}:${it.role}:${it.muted}" }
-        val sig = "${cfg.roomConnected}|${cfg.isHost}|${cfg.callsign}|${cfg.role}|${cfg.muted}|${cfg.deafened}|${cfg.speaking}|$liveSig|$manualSig"
+        val sig = "${cfg.roomConnected}|${cfg.voiceConnected}|${cfg.isHost}|${cfg.callsign}|${cfg.role}|${cfg.muted}|${cfg.deafened}|${cfg.speaking}|$liveSig|$manualSig"
         if (sig == lastRosterSignature) return
         lastRosterSignature = sig
 
         val dp = resources.displayMetrics.density
         val totalCount = 1 + cfg.livePeers.size + if (cfg.roomConnected) 0 else cfg.members.size
-        tvRosterCount.text = if (cfg.roomConnected) {
-            "$totalCount/8 Live"
+        tvRosterCount.text = if (cfg.voiceConnected) {
+            "$totalCount/8 Voice Live"
+        } else if (cfg.roomConnected) {
+            "$totalCount/8 In Room"
         } else {
-            "$totalCount/8 Players"
+            "$totalCount/8 Offline"
         }
         rosterContainer.removeAllViews()
 
         val selfLabel = "${cfg.callsign} (You)" + if (cfg.roomConnected && cfg.isHost) " · HOST" else ""
-        val selfRole = "${cfg.role} · APK" + if (cfg.deafened) " · Deaf" else if (cfg.muted) " · Muted" else if (cfg.speaking) " · Speaking" else ""
-        rosterContainer.addView(buildRosterRow(selfLabel, selfRole, cfg.muted || cfg.deafened, cfg.speaking, true, -1, dp))
+        val selfState = when {
+            cfg.deafened -> "Deafened"
+            cfg.muted -> "Muted"
+            cfg.voiceConnected -> "Voice Live"
+            cfg.roomConnected -> "Waiting"
+            else -> "Offline"
+        }
+        val selfRole = "${cfg.role} · APK · $selfState"
+        rosterContainer.addView(buildRosterRow(selfLabel, selfRole, cfg.muted || cfg.deafened, cfg.speaking, true, -1, dp, null))
 
         cfg.livePeers.forEach { p ->
             val name = p.displayName + if (p.isHost) " · HOST" else ""
             val plat = if (p.client == "android") "APK" else "WEB"
             val state = when {
+                !p.online -> "Reconnecting"
                 p.deafened -> "Deafened"
                 p.muted -> "Muted"
                 p.speaking -> "Speaking"
-                else -> "Live"
+                p.rtcState == "connected" -> "Connected"
+                p.rtcState == "failed" -> "Voice Failed"
+                else -> "Connecting..."
             }
-            rosterContainer.addView(buildRosterRow(name, "${p.role} · $plat · $state", p.muted || p.deafened, p.speaking, true, -1, dp))
+            rosterContainer.addView(buildRosterRow(name, "${p.role} · $plat · $state", p.muted || p.deafened, p.speaking, true, -1, dp, p.id))
         }
 
         if (!cfg.roomConnected) {
             cfg.members.forEachIndexed { idx, m ->
-                rosterContainer.addView(buildRosterRow(m.name, "${m.role} · Local note", m.muted, false, false, idx, dp))
+                rosterContainer.addView(buildRosterRow(m.name, "${m.role} · Local note", m.muted, false, false, idx, dp, null))
             }
         }
     }
@@ -946,11 +1040,11 @@ class MainActivity : AppCompatActivity() {
         speaking: Boolean,
         isReadOnly: Boolean,
         index: Int,
-        dp: Float
+        dp: Float,
+        livePeerId: String?
     ): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundResource(if (speaking && !muted) R.drawable.bg_tile_active else R.drawable.bg_tile)
             setPadding((11 * dp).toInt(), (9 * dp).toInt(), (11 * dp).toInt(), (9 * dp).toInt())
             layoutParams = LinearLayout.LayoutParams(
@@ -959,6 +1053,14 @@ class MainActivity : AppCompatActivity() {
             ).apply {
                 topMargin = (6 * dp).toInt()
             }
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -971,8 +1073,9 @@ class MainActivity : AppCompatActivity() {
         info.addView(TextView(this).apply {
             text = subtitle; textSize = 10f
             val col = when {
-                muted -> R.color.se_red
-                speaking -> R.color.se_green
+                muted || subtitle.contains("Failed") -> R.color.se_red
+                subtitle.contains("Connected") || subtitle.contains("Voice Live") || speaking -> R.color.se_green
+                subtitle.contains("Reconnecting") || subtitle.contains("Connecting") -> R.color.se_amber
                 else -> R.color.se_cyan
             }
             setTextColor(ContextCompat.getColor(this@MainActivity, col))
@@ -1002,7 +1105,24 @@ class MainActivity : AppCompatActivity() {
                 }
             })
         }
-        return row
+        wrapper.addView(row)
+
+        if (livePeerId != null) {
+            val volBar = SeekBar(this).apply {
+                max = 150
+                progress = 100
+                setPadding((2 * dp).toInt(), (4 * dp).toInt(), (2 * dp).toInt(), 0)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                        if (fromUser) SquadSyncClient.setPeerVolume(livePeerId, progress / 100.0)
+                    }
+                    override fun onStartTrackingTouch(sb: SeekBar?) {}
+                    override fun onStopTrackingTouch(sb: SeekBar?) {}
+                })
+            }
+            wrapper.addView(volBar)
+        }
+        return wrapper
     }
 
     private fun renderState(cfg: SonicConfig) {
@@ -1029,14 +1149,20 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // Persist room code & recents updated by SquadSyncClient
-            val roomSig = "${cfg.teamCode}|${cfg.recentCodes.joinToString(",")}"
+            // Persist recent room codes (never persist fake active roomCode)
+            val roomSig = cfg.recentCodes.joinToString(",")
             if (roomSig != lastPersistedRoomSig) {
                 lastPersistedRoomSig = roomSig
                 getSharedPreferences("sonic_edge_prefs", MODE_PRIVATE).edit()
-                    .putString("team_code", cfg.teamCode)
                     .putString("recent_codes", cfg.recentCodes.take(6).joinToString(","))
                     .apply()
+            }
+
+            // Highlight selected audio route
+            routeViews.forEach { (rt, v) ->
+                val active = rt == cfg.audioRoute
+                v.setBackgroundResource(if (active) R.drawable.bg_btn_cyan else R.drawable.bg_tile)
+                v.setTextColor(ContextCompat.getColor(this, if (active) R.color.se_cyan_dark else R.color.se_text))
             }
 
             // Sync local player state to live squad room without spamming on level ticks
@@ -1057,19 +1183,22 @@ class MainActivity : AppCompatActivity() {
                 lastSentSyncKey = ""
             }
 
-            // Room badges & controls
-            tvHomeCode.text = cfg.teamCode
+            // Honest room badges & controls (CONNECTED only when WebRTC audio is truly live)
+            tvHomeCode.text = cfg.teamCode.ifBlank { "------" }
             tvHomeCallsign.text = "Callsign: ${cfg.callsign} · ${cfg.role} ✎"
             val roomBadge = when {
-                cfg.roomConnected && cfg.isHost -> "HOST · ${cfg.livePeers.size + 1}/8"
-                cfg.roomConnected -> "LIVE · ${cfg.livePeers.size + 1}/8"
+                cfg.roomStatus == "connected" && cfg.voiceConnected -> "CONNECTED · ${cfg.livePeers.size + 1}/8"
+                cfg.roomStatus == "hosting" && cfg.livePeers.isEmpty() -> "HOSTING · WAITING"
+                cfg.roomStatus == "hosting" -> "HOSTING · ${cfg.livePeers.size + 1}/8"
+                cfg.roomStatus == "joined" -> "JOINED · ${cfg.livePeers.size + 1}/8"
                 cfg.roomStatus == "connecting" -> "CONNECTING..."
-                cfg.roomStatus == "reconnecting" -> "RETRYING..."
+                cfg.roomStatus == "reconnecting" -> "RECONNECTING..."
                 cfg.roomStatus == "error" -> "ERROR"
                 else -> "OFFLINE"
             }
             val badgeColor = when {
-                cfg.roomConnected -> R.color.se_green
+                cfg.roomStatus == "connected" && cfg.voiceConnected -> R.color.se_green
+                cfg.roomStatus == "hosting" || cfg.roomStatus == "joined" -> R.color.se_cyan
                 cfg.roomStatus == "connecting" || cfg.roomStatus == "reconnecting" -> R.color.se_amber
                 cfg.roomStatus == "error" -> R.color.se_red
                 else -> R.color.se_muted
@@ -1078,19 +1207,20 @@ class MainActivity : AppCompatActivity() {
             tvHomeRoomStatus.setTextColor(ContextCompat.getColor(this, badgeColor))
             tvVoiceRoomStatus.text = roomBadge
             tvVoiceRoomStatus.setTextColor(ContextCompat.getColor(this, badgeColor))
-            val showLeave = cfg.roomConnected || cfg.roomStatus == "connecting" || cfg.roomStatus == "reconnecting"
+            val showLeave = cfg.teamCode.isNotBlank() || cfg.roomStatus == "connecting" || cfg.roomStatus == "reconnecting"
             btnHomeLeaveRoom.visibility = if (showLeave) View.VISIBLE else View.GONE
             btnVoiceLeave.visibility = if (showLeave) View.VISIBLE else View.GONE
 
-            if (cfg.roomNotice.isNotBlank()) {
+            val noticeText = cfg.roomError.ifBlank { cfg.roomNotice }
+            if (noticeText.isNotBlank()) {
                 tvHomeRoomNotice.visibility = View.VISIBLE
-                tvHomeRoomNotice.text = cfg.roomNotice
+                tvHomeRoomNotice.text = noticeText
                 tvHomeRoomNotice.setTextColor(
                     ContextCompat.getColor(
                         this,
-                        when (cfg.roomStatus) {
-                            "error" -> R.color.se_red
-                            "connected" -> R.color.se_green
+                        when {
+                            cfg.roomError.isNotBlank() || cfg.roomStatus == "error" -> R.color.se_red
+                            cfg.voiceConnected -> R.color.se_green
                             else -> R.color.se_cyan
                         }
                     )
@@ -1112,11 +1242,15 @@ class MainActivity : AppCompatActivity() {
             val effectiveMuted = cfg.muted || cfg.deafened || (cfg.pttEnabled && !cfg.pttHeld)
             tvHeaderStatus.text = when {
                 cfg.lastError != null -> "Error · Tap Mic"
-                cfg.roomConnected -> "v2.4 · Room ${cfg.teamCode} (${cfg.livePeers.size + 1}/8)"
+                cfg.voiceConnected -> "v2.4 · Voice Live · ${cfg.teamCode} (${cfg.livePeers.size + 1}/8)"
+                cfg.roomStatus == "hosting" -> "v2.4 · Hosting ${cfg.teamCode} · Waiting"
+                cfg.roomStatus == "joined" -> "v2.4 · Joined ${cfg.teamCode}"
+                cfg.roomStatus == "reconnecting" -> "v2.4 · Reconnecting..."
+                cfg.roomStatus == "error" -> "v2.4 · Room Error"
                 cfg.running && effectiveMuted -> if (cfg.deafened) "v2.4 · DEAFENED" else if (cfg.pttEnabled) "v2.4 · Push-to-Talk" else "v2.4 · MUTED"
                 cfg.running && cfg.limiterActive -> "v2.4 · Limiter Active"
                 cfg.running -> "v2.4 · Mic Live ✓"
-                else -> "v2.4 · Live Squad & DSP ✓"
+                else -> "v2.4 · Ready · Offline"
             }
 
             // Home mic card

@@ -1,2 +1,4 @@
 -keep class com.sonicedge.voice.** { *; }
+-keep class org.webrtc.** { *; }
 -dontwarn android.media.audiofx.**
+-dontwarn org.webrtc.**

@@ -340,6 +340,14 @@ export default function App() {
             pttHeld={squad.pttHeld}
             error={squad.error}
             micWarning={squad.micWarning}
+            turnConfigured={squad.turnConfigured}
+            audioInputs={squad.audioInputs}
+            audioOutputs={squad.audioOutputs}
+            selectedMicId={squad.selectedMicId}
+            selectedOutputId={squad.selectedOutputId}
+            onSelectMic={squad.setSelectedMicId}
+            onSelectOutput={squad.setSelectedOutputId}
+            onRetryConnection={squad.retryVoiceConnection}
             onChangeName={squad.setDisplayName}
             onChangeRole={squad.setRole}
             onCreateRoom={squad.createRoom}

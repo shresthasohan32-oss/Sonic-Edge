@@ -49,6 +49,14 @@ interface SquadVoiceViewProps {
   pttHeld: boolean;
   error: string | null;
   micWarning: string | null;
+  turnConfigured: boolean;
+  audioInputs: MediaDeviceInfo[];
+  audioOutputs: MediaDeviceInfo[];
+  selectedMicId: string;
+  selectedOutputId: string;
+  onSelectMic: (deviceId: string) => void;
+  onSelectOutput: (deviceId: string) => void;
+  onRetryConnection: () => void;
   onChangeName: (name: string) => void;
   onChangeRole: (role: SquadRole) => void;
   onCreateRoom: (customCode?: string) => void;
@@ -93,6 +101,14 @@ export function SquadVoiceView({
   pttHeld,
   error,
   micWarning,
+  turnConfigured,
+  audioInputs,
+  audioOutputs,
+  selectedMicId,
+  selectedOutputId,
+  onSelectMic,
+  onSelectOutput,
+  onRetryConnection,
   onChangeName,
   onChangeRole,
   onCreateRoom,
@@ -113,8 +129,33 @@ export function SquadVoiceView({
   const [copiedLink, setCopiedLink] = useState(false);
   const [showRoomQr, setShowRoomQr] = useState(false);
 
-  const isInRoom = Boolean(roomCode) && (status === 'connected' || status === 'reconnecting');
+  const isInRoom = Boolean(roomCode) && status !== 'disconnected';
   const effectiveMuted = audioConfig.micMuted || deafened;
+
+  const statusMeta = (() => {
+    switch (status) {
+      case 'connected':
+        return { label: 'CONNECTED', cls: 'text-emerald-400' };
+      case 'hosting':
+        return {
+          label: peers.length === 0 ? 'HOSTING · WAITING FOR PLAYERS' : 'HOSTING · CONNECTING VOICE',
+          cls: 'text-[#00D4FF]',
+        };
+      case 'joined':
+        return {
+          label: peers.length === 0 ? 'JOINED · WAITING FOR PLAYERS' : 'JOINED · CONNECTING VOICE',
+          cls: 'text-[#00D4FF]',
+        };
+      case 'reconnecting':
+        return { label: 'RECONNECTING...', cls: 'text-amber-300' };
+      case 'connecting':
+        return { label: 'CONNECTING...', cls: 'text-amber-300' };
+      case 'error':
+        return { label: 'ERROR', cls: 'text-red-400' };
+      default:
+        return { label: 'OFFLINE', cls: 'text-slate-400' };
+    }
+  })();
 
   const copyText = async (text: string, which: 'code' | 'link') => {
     try {
@@ -263,6 +304,51 @@ export function SquadVoiceView({
           ))}
         </div>
       </div>
+
+      {/* Microphone Input & Speaker/Headset Output Routing */}
+      <div className="grid grid-cols-1 gap-2.5 pt-1 border-t border-[#1E293B] sm:grid-cols-2">
+        <div className="space-y-1">
+          <label htmlFor="squad-mic-select" className="block text-[11px] text-slate-400">
+            Microphone Input (Built-in / Wired / BT)
+          </label>
+          <select
+            id="squad-mic-select"
+            value={selectedMicId}
+            onChange={(e) => onSelectMic(e.target.value)}
+            className="w-full rounded-lg border border-[#1E293B] bg-[#090E17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-[#00D4FF]"
+          >
+            <option value="">System Default Mic</option>
+            {audioInputs.map((dev, i) => (
+              <option key={dev.deviceId || i} value={dev.deviceId}>
+                {dev.label || `Microphone ${i + 1}`}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="squad-out-select" className="block text-[11px] text-slate-400">
+            Audio Output (Speaker / Headset / BT)
+          </label>
+          <select
+            id="squad-out-select"
+            value={selectedOutputId}
+            onChange={(e) => onSelectOutput(e.target.value)}
+            className="w-full rounded-lg border border-[#1E293B] bg-[#090E17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-[#00D4FF]"
+          >
+            <option value="">System Default Output</option>
+            {audioOutputs.map((dev, i) => (
+              <option key={dev.deviceId || i} value={dev.deviceId}>
+                {dev.label || `Output ${i + 1}`}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <p className="text-[11px] text-slate-400">
+        Transport: WebRTC Audio ({turnConfigured ? 'STUN + TURN relay active' : 'STUN direct P2P — set TURN_URLS on server for strict mobile networks'}).
+      </p>
     </section>
   );
 
@@ -391,7 +477,7 @@ export function SquadVoiceView({
                 </button>
               </div>
               <p className="text-[11px] text-slate-400">
-                Both players entering the same code always join the exact same room.
+                Verifies exact room code on the backend before joining (rejects invalid, expired, or full rooms).
               </p>
             </div>
           </div>
@@ -424,8 +510,8 @@ export function SquadVoiceView({
       <section className="rounded-xl border border-[#1E293B]/90 bg-[#0E141F]/84 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[11px] text-slate-400">
-            <span className={status === 'reconnecting' ? 'text-amber-300' : 'text-emerald-400'}>
-              {status === 'reconnecting' ? 'Reconnecting' : isHost ? 'Hosting Room' : 'Voice Connected'}
+            <span className={`font-semibold ${statusMeta.cls}`}>
+              {statusMeta.label}
             </span>
             <span aria-hidden="true" className="mx-1.5">·</span>
             <span className="tabular-nums">{peers.length + 1}/{maxPlayers} players</span>
@@ -437,6 +523,18 @@ export function SquadVoiceView({
             </span>
           </div>
           {roomNotice && <p className="text-[11px] text-cyan-200/90 mt-1">{roomNotice}</p>}
+          {error && (
+            <div className="flex items-center gap-2 mt-1.5 text-[11px] text-red-300">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={onRetryConnection}
+                className="underline font-semibold text-cyan-300 cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -587,16 +685,18 @@ export function SquadVoiceView({
                     {peer.isHost ? 'HOST · ' : ''}{peer.role || 'IGL'}
                   </span>
                   <span aria-hidden="true" className="mx-1">·</span>
-                  {peer.muted
+                  {peer.online === false
+                    ? 'Reconnecting'
+                    : peer.muted
                     ? peer.deafened
                       ? 'Deafened'
                       : 'Muted'
                     : peer.speaking
                     ? 'Speaking'
-                    : peer.client === 'android'
-                    ? 'Synced'
                     : peer.rtcState === 'connected'
                     ? 'Connected'
+                    : peer.rtcState === 'failed'
+                    ? 'Voice failed'
                     : 'Connecting...'}
                 </p>
               </div>

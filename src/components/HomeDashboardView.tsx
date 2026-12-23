@@ -535,8 +535,34 @@ export function HomeDashboardView({
               <Users className="h-4 w-4 text-[#C084FC]" />
               <span>Your Squad Team</span>
               {roomCode && (
-                <span className="text-[11px] font-semibold text-emerald-400">
-                  · {isHost ? 'HOST' : 'JOINED'} · {peerCount + 1}/8
+                <span
+                  className={`text-[11px] font-semibold ${
+                    squadStatus === 'connected'
+                      ? 'text-emerald-400'
+                      : squadStatus === 'error'
+                      ? 'text-red-400'
+                      : squadStatus === 'reconnecting' || squadStatus === 'connecting'
+                      ? 'text-amber-300'
+                      : 'text-[#00D4FF]'
+                  }`}
+                >
+                  ·{' '}
+                  {squadStatus === 'connected'
+                    ? 'CONNECTED'
+                    : squadStatus === 'hosting'
+                    ? peerCount === 0
+                      ? 'HOSTING · WAITING'
+                      : 'HOSTING'
+                    : squadStatus === 'joined'
+                    ? 'JOINED'
+                    : squadStatus === 'reconnecting'
+                    ? 'RECONNECTING'
+                    : squadStatus === 'error'
+                    ? 'ERROR'
+                    : isHost
+                    ? 'HOST'
+                    : 'CONNECTING'}{' '}
+                  · {peerCount + 1}/8
                 </span>
               )}
             </div>

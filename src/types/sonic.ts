@@ -10,8 +10,11 @@ export type NavSection =
 export type SquadConnectionStatus =
   | 'disconnected'
   | 'connecting'
+  | 'hosting'
+  | 'joined'
   | 'connected'
-  | 'reconnecting';
+  | 'reconnecting'
+  | 'error';
 
 export type SquadRole = 'IGL' | 'Rusher' | 'Sniper' | 'Support';
 
@@ -23,6 +26,7 @@ export interface SquadPeer {
   muted: boolean;
   deafened: boolean;
   speaking: boolean;
+  online?: boolean;
   mode: string;
   joinedAt: number;
   volume: number; // 0 to 1.5 (local only)
