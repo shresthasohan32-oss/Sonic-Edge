@@ -54,16 +54,102 @@ object SquadSyncClient {
 
     @Volatile private var selfId: String = ""
     @Volatile private var activeRoomCode: String = ""
+    @Volatile private var activeJoinedAt: Long = 0L
     @Volatile private var shouldStayConnected = false
     @Volatile private var rtcManager: SonicWebRtcManager? = null
     @Volatile private var appContext: Context? = null
     @Volatile private var lastHeartbeatAt = 0L
     @Volatile private var pollFuture: ScheduledFuture<*>? = null
     @Volatile private var lastPollErrorCount = 0
+    @Volatile private var nextRetryAllowedAt = 0L
+    @Volatile private var serverClockOffsetMs = 0L
 
     private val activePeerIds = ConcurrentHashMap.newKeySet<String>()
     private val localPeerRtcStates = ConcurrentHashMap<String, String>()
     private val processedSignals = ConcurrentHashMap.newKeySet<String>()
+
+    private data class PeerQueryResult(
+        val ok: Boolean,
+        val httpCode: Int,
+        val errorMessage: String,
+        val documents: JSONArray
+    )
+
+    private fun nowMs(): Long = System.currentTimeMillis() + serverClockOffsetMs
+
+    private fun syncServerClock(resp: okhttp3.Response) {
+        val dateHeader = resp.header("Date") ?: return
+        val serverMs = runCatching {
+            val fmt = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", java.util.Locale.US)
+            fmt.timeZone = java.util.TimeZone.getTimeZone("GMT")
+            fmt.parse(dateHeader)?.time
+        }.getOrNull() ?: return
+        serverClockOffsetMs = serverMs - System.currentTimeMillis()
+    }
+
+    private fun isAuthError(httpCode: Int): Boolean = httpCode == 401 || httpCode == 403
+
+    private fun queryPeersViaRunQuery(code: String): PeerQueryResult {
+        val body = JSONObject().put(
+            "structuredQuery",
+            JSONObject()
+                .put("from", JSONArray().put(JSONObject().put("collectionId", "peers")))
+                .put("limit", 12)
+        )
+        val req = Request.Builder()
+            .url(firestoreQueryUrl("rooms/$code"))
+            .header("Accept", "application/json")
+            .post(body.toString().toRequestBody(JSON_TYPE))
+            .build()
+        return client.newCall(req).execute().use { resp ->
+            syncServerClock(resp)
+            val raw = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                return@use PeerQueryResult(
+                    ok = false,
+                    httpCode = resp.code,
+                    errorMessage = describeFirestoreError(resp.code, raw, "Roster sync (POST rooms/$code:runQuery)"),
+                    documents = JSONArray()
+                )
+            }
+            val arr = runCatching { JSONArray(raw) }.getOrNull() ?: JSONArray()
+            val docs = JSONArray()
+            for (i in 0 until arr.length()) {
+                val doc = arr.optJSONObject(i)?.optJSONObject("document") ?: continue
+                docs.put(doc)
+            }
+            PeerQueryResult(ok = true, httpCode = resp.code, errorMessage = "", documents = docs)
+        }
+    }
+
+    private fun abortSessionForFatalError(forSeq: Int, message: String) {
+        if (forSeq != seq.get()) return
+        shouldStayConnected = false
+        pollFuture?.cancel(false)
+        pollFuture = null
+        activeRoomCode = ""
+        selfId = ""
+        activeJoinedAt = 0L
+        activePeerIds.clear()
+        localPeerRtcStates.clear()
+        processedSignals.clear()
+        rtcManager?.closeAll()
+        rtcManager?.clearTurnCredentials()
+        // Never stop SonicAudioService or local DSP processing when cloud sync fails.
+        mainHandler.post {
+            if (forSeq != seq.get()) return@post
+            SonicState.update {
+                it.copy(
+                    roomConnected = false,
+                    voiceConnected = false,
+                    roomStatus = "error",
+                    roomNotice = "",
+                    roomError = message,
+                    livePeers = emptyList()
+                )
+            }
+        }
+    }
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -248,12 +334,14 @@ object SquadSyncClient {
 
         scheduler.execute {
             try {
-                val now = System.currentTimeMillis()
+                var now = nowMs()
                 var code = cleaned
 
                 if (code.isNotEmpty()) {
                     val checkReq = Request.Builder().url(firestoreDocUrl("rooms/$code")).get().build()
                     client.newCall(checkReq).execute().use { resp ->
+                        syncServerClock(resp)
+                        now = nowMs()
                         if (resp.isSuccessful) {
                             val fields = runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONObject("fields") }.getOrNull()
                             val status = optFsStr(fields, "status", "active")
@@ -287,6 +375,7 @@ object SquadSyncClient {
                 }
 
                 if (mySeq != seq.get()) return@execute
+                now = nowMs()
 
                 val myPeerId = generateId("and")
                 val roomFields = JSONObject().apply {
@@ -322,6 +411,7 @@ object SquadSyncClient {
                     .patch(JSONObject().put("fields", roomFields).toString().toRequestBody(JSON_TYPE))
                     .build()
                 client.newCall(roomReq).execute().use { resp ->
+                    syncServerClock(resp)
                     if (!resp.isSuccessful) {
                         postError(mySeq, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Create room"))
                         return@execute
@@ -334,6 +424,7 @@ object SquadSyncClient {
                     .patch(JSONObject().put("fields", peerFields).toString().toRequestBody(JSON_TYPE))
                     .build()
                 client.newCall(peerReq).execute().use { resp ->
+                    syncServerClock(resp)
                     if (!resp.isSuccessful) {
                         postError(mySeq, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Register host"))
                         return@execute
@@ -341,7 +432,7 @@ object SquadSyncClient {
                 }
 
                 if (mySeq != seq.get()) return@execute
-                activateLiveSession(code = code, myPeerId = myPeerId, amHost = true, mySeq = mySeq)
+                activateLiveSession(code = code, myPeerId = myPeerId, amHost = true, joinedAt = now, mySeq = mySeq)
             } catch (e: Exception) {
                 if (mySeq == seq.get()) {
                     postError(mySeq, "Network error creating room: ${e.message ?: "check internet"}")
@@ -383,9 +474,11 @@ object SquadSyncClient {
 
         scheduler.execute {
             try {
-                val now = System.currentTimeMillis()
+                var now = nowMs()
                 val roomReq = Request.Builder().url(firestoreDocUrl("rooms/$code")).get().build()
                 val roomFields: JSONObject? = client.newCall(roomReq).execute().use { resp ->
+                    syncServerClock(resp)
+                    now = nowMs()
                     if (resp.code == 404) {
                         postError(mySeq, "Room \"$code\" was not found. Double-check the exact code with your host.")
                         return@execute
@@ -408,15 +501,13 @@ object SquadSyncClient {
                     return@execute
                 }
 
-                // Fetch current peer roster
-                val peersReq = Request.Builder()
-                    .url("${DEFAULT_SERVER_URL}/rooms/$code/peers?pageSize=12&key=$FIREBASE_API_KEY")
-                    .get()
-                    .build()
-                val docs = client.newCall(peersReq).execute().use { resp ->
-                    if (!resp.isSuccessful) JSONArray()
-                    else runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONArray("documents") }.getOrNull() ?: JSONArray()
+                // Fetch current peer roster via :runQuery (Firestore Enterprise REST listDocuments returns 403)
+                val peerResult = queryPeersViaRunQuery(code)
+                if (!peerResult.ok) {
+                    postError(mySeq, peerResult.errorMessage)
+                    return@execute
                 }
+                val docs = peerResult.documents
 
                 var existingPeerId: String? = null
                 var existingJoinedAt = now
@@ -465,6 +556,7 @@ object SquadSyncClient {
                     .patch(JSONObject().put("fields", peerFields).toString().toRequestBody(JSON_TYPE))
                     .build()
                 client.newCall(peerReq).execute().use { resp ->
+                    syncServerClock(resp)
                     if (!resp.isSuccessful) {
                         postError(mySeq, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Join room"))
                         return@execute
@@ -488,10 +580,16 @@ object SquadSyncClient {
                     .url("$DEFAULT_SERVER_URL/rooms/$code?$mask&key=$FIREBASE_API_KEY")
                     .patch(JSONObject().put("fields", patchFields).toString().toRequestBody(JSON_TYPE))
                     .build()
-                runCatching { client.newCall(roomPatchReq).execute().close() }
+                client.newCall(roomPatchReq).execute().use { resp ->
+                    syncServerClock(resp)
+                    if (!resp.isSuccessful) {
+                        postError(mySeq, describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Update room roster count"))
+                        return@execute
+                    }
+                }
 
                 if (mySeq != seq.get()) return@execute
-                activateLiveSession(code = code, myPeerId = myPeerId, amHost = amHost, mySeq = mySeq)
+                activateLiveSession(code = code, myPeerId = myPeerId, amHost = amHost, joinedAt = existingJoinedAt, mySeq = mySeq)
             } catch (e: Exception) {
                 if (mySeq == seq.get()) {
                     postError(mySeq, "Network error joining room: ${e.message ?: "check internet"}")
@@ -500,11 +598,13 @@ object SquadSyncClient {
         }
     }
 
-    private fun activateLiveSession(code: String, myPeerId: String, amHost: Boolean, mySeq: Int) {
+    private fun activateLiveSession(code: String, myPeerId: String, amHost: Boolean, joinedAt: Long, mySeq: Int) {
         activeRoomCode = code
         selfId = myPeerId
-        lastHeartbeatAt = System.currentTimeMillis()
+        activeJoinedAt = joinedAt
+        lastHeartbeatAt = nowMs()
         lastPollErrorCount = 0
+        nextRetryAllowedAt = 0L
         activePeerIds.clear()
         localPeerRtcStates.clear()
         processedSignals.clear()
@@ -541,39 +641,49 @@ object SquadSyncClient {
         pollFuture?.cancel(false)
         pollFuture = scheduler.scheduleWithFixedDelay({
             if (!shouldStayConnected || mySeq != seq.get() || activeRoomCode != code) return@scheduleWithFixedDelay
+            if (System.currentTimeMillis() < nextRetryAllowedAt) return@scheduleWithFixedDelay
             pollRoomOnce(code, myPeerId, mySeq)
         }, 0L, 1200L, TimeUnit.MILLISECONDS)
     }
 
+    private fun handleTransientPollError(mySeq: Int, message: String) {
+        lastPollErrorCount++
+        val backoffMs = (1500L shl (lastPollErrorCount - 1).coerceAtMost(4)).coerceAtMost(15_000L)
+        nextRetryAllowedAt = System.currentTimeMillis() + backoffMs
+        if (lastPollErrorCount >= 2) {
+            mainHandler.post {
+                if (mySeq == seq.get()) {
+                    SonicState.update {
+                        it.copy(
+                            roomStatus = "reconnecting",
+                            roomNotice = "$message — retrying in ${backoffMs / 1000}s..."
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     private fun pollRoomOnce(code: String, myPeerId: String, mySeq: Int) {
         try {
-            val now = System.currentTimeMillis()
+            val now = nowMs()
 
-            // 1. Fetch peer roster (max 8 docs)
-            val peersReq = Request.Builder()
-                .url("$DEFAULT_SERVER_URL/rooms/$code/peers?pageSize=12&key=$FIREBASE_API_KEY")
-                .get()
-                .build()
-            val peerDocs = client.newCall(peersReq).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    lastPollErrorCount++
-                    if (lastPollErrorCount >= 4) {
-                        mainHandler.post {
-                            if (mySeq == seq.get()) {
-                                SonicState.update {
-                                    it.copy(
-                                        roomStatus = "reconnecting",
-                                        roomNotice = "Cloud sync interrupted (HTTP ${resp.code}) — retrying..."
-                                    )
-                                }
-                            }
-                        }
-                    }
+            // 1. Fetch peer roster via :runQuery (Firestore Enterprise REST listDocuments returns 403)
+            val peerResult = queryPeersViaRunQuery(code)
+            if (!peerResult.ok) {
+                if (isAuthError(peerResult.httpCode)) {
+                    abortSessionForFatalError(
+                        mySeq,
+                        "${peerResult.errorMessage} Sync stopped — check device clock or cloud rules. Local mic DSP stays active."
+                    )
                     return
                 }
-                lastPollErrorCount = 0
-                runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONArray("documents") }.getOrNull() ?: JSONArray()
+                handleTransientPollError(mySeq, "Cloud sync interrupted (HTTP ${peerResult.httpCode})")
+                return
             }
+            lastPollErrorCount = 0
+            nextRetryAllowedAt = 0L
+            val peerDocs = peerResult.documents
 
             val others = mutableListOf<LiveSquadPeer>()
             val freshIds = mutableSetOf<String>()
@@ -667,35 +777,75 @@ object SquadSyncClient {
                 .post(queryJson.toString().toRequestBody(JSON_TYPE))
                 .build()
             client.newCall(qReq).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val arr = runCatching { JSONArray(resp.body?.string().orEmpty()) }.getOrNull() ?: JSONArray()
-                    for (i in 0 until arr.length()) {
-                        val doc = arr.optJSONObject(i)?.optJSONObject("document") ?: continue
-                        val fields = doc.optJSONObject("fields") ?: continue
-                        val sigId = optFsStr(fields, "id")
-                        if (sigId.isBlank() || !processedSignals.add(sigId)) continue
-                        handleFirestoreSignal(fields)
-                        // Delete consumed signal asynchronously so queue stays empty
-                        scheduler.execute {
-                            runCatching {
-                                val delReq = Request.Builder()
-                                    .url(firestoreDocUrl("rooms/$code/signals/$sigId"))
-                                    .delete()
-                                    .build()
-                                client.newCall(delReq).execute().close()
-                            }
+                syncServerClock(resp)
+                val raw = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    if (isAuthError(resp.code)) {
+                        abortSessionForFatalError(
+                            mySeq,
+                            "${describeFirestoreError(resp.code, raw, "Signaling sync (POST rooms/$code:runQuery)")} Sync stopped. Local mic DSP stays active."
+                        )
+                        return
+                    }
+                    handleTransientPollError(mySeq, "Signaling interrupted (HTTP ${resp.code})")
+                    return
+                }
+                val arr = runCatching { JSONArray(raw) }.getOrNull() ?: JSONArray()
+                for (i in 0 until arr.length()) {
+                    val doc = arr.optJSONObject(i)?.optJSONObject("document") ?: continue
+                    val fields = doc.optJSONObject("fields") ?: continue
+                    val sigId = optFsStr(fields, "id")
+                    if (sigId.isBlank() || !processedSignals.add(sigId)) continue
+                    handleFirestoreSignal(fields)
+                    // Delete consumed signal asynchronously so queue stays empty
+                    scheduler.execute {
+                        runCatching {
+                            val delReq = Request.Builder()
+                                .url(firestoreDocUrl("rooms/$code/signals/$sigId"))
+                                .delete()
+                                .build()
+                            client.newCall(delReq).execute().close()
                         }
                     }
                 }
             }
 
-            // 3. Keep presence heartbeat fresh every 20s
+            // 3. Keep presence heartbeat fresh & confirm room is still active every 20s
             if (now - lastHeartbeatAt >= HEARTBEAT_MS) {
                 lastHeartbeatAt = now
-                patchSelfFields(JSONObject().put("lastSeenAt", fsInt(now)).put("online", fsBool(true)), listOf("lastSeenAt", "online"))
+                val checkRoom = Request.Builder().url(firestoreDocUrl("rooms/$code")).get().build()
+                client.newCall(checkRoom).execute().use { resp ->
+                    syncServerClock(resp)
+                    if (resp.code == 404) {
+                        abortSessionForFatalError(mySeq, "Room \"$code\" was closed or expired.")
+                        return
+                    }
+                    if (isAuthError(resp.code)) {
+                        abortSessionForFatalError(
+                            mySeq,
+                            "${describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Room check (GET rooms/$code)")} Sync stopped."
+                        )
+                        return
+                    }
+                    if (resp.isSuccessful) {
+                        val f = runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONObject("fields") }.getOrNull()
+                        val st = optFsStr(f, "status", "active")
+                        val exp = optFsLong(f, "expiresAt", Long.MAX_VALUE)
+                        if (st != "active" || exp <= nowMs()) {
+                            abortSessionForFatalError(mySeq, "Room \"$code\" has expired. Host a new room.")
+                            return
+                        }
+                    }
+                }
+                val hbTs = nowMs().coerceAtLeast(activeJoinedAt)
+                patchSelfFields(
+                    JSONObject().put("lastSeenAt", fsInt(hbTs)).put("online", fsBool(true)),
+                    listOf("lastSeenAt", "online"),
+                    mySeq
+                )
             }
-        } catch (_: Exception) {
-            lastPollErrorCount++
+        } catch (e: Exception) {
+            handleTransientPollError(mySeq, "Network error (${e.message ?: "connection lost"})")
         }
     }
 
@@ -757,13 +907,22 @@ object SquadSyncClient {
             else -> return
         }
 
+        val sigSeq = seq.get()
         scheduler.execute {
             runCatching {
                 val req = Request.Builder()
                     .url(firestoreDocUrl("rooms/$code/signals/$sigId"))
                     .patch(JSONObject().put("fields", fields).toString().toRequestBody(JSON_TYPE))
                     .build()
-                client.newCall(req).execute().close()
+                client.newCall(req).execute().use { resp ->
+                    syncServerClock(resp)
+                    if (isAuthError(resp.code)) {
+                        abortSessionForFatalError(
+                            sigSeq,
+                            "${describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Send signal")} Sync stopped."
+                        )
+                    }
+                }
             }
         }
     }
@@ -801,7 +960,7 @@ object SquadSyncClient {
         }
     }
 
-    private fun patchSelfFields(fields: JSONObject, keys: List<String>) {
+    private fun patchSelfFields(fields: JSONObject, keys: List<String>, forSeq: Int = seq.get()) {
         val code = activeRoomCode
         val pid = selfId
         if (code.length < 4 || pid.isBlank() || keys.isEmpty()) return
@@ -810,7 +969,17 @@ object SquadSyncClient {
             .url("$DEFAULT_SERVER_URL/rooms/$code/peers/$pid?$mask&key=$FIREBASE_API_KEY")
             .patch(JSONObject().put("fields", fields).toString().toRequestBody(JSON_TYPE))
             .build()
-        runCatching { client.newCall(req).execute().close() }
+        runCatching {
+            client.newCall(req).execute().use { resp ->
+                syncServerClock(resp)
+                if (isAuthError(resp.code)) {
+                    abortSessionForFatalError(
+                        forSeq,
+                        "${describeFirestoreError(resp.code, resp.body?.string().orEmpty(), "Peer update (PATCH rooms/$code/peers/$pid)")} Sync stopped."
+                    )
+                }
+            }
+        }
     }
 
     fun sendUpdate(
@@ -837,9 +1006,10 @@ object SquadSyncClient {
         if (mode != null) { fields.put("mode", fsStr(safeMode(mode))); keys.add("mode") }
         if (rtcState != null) { fields.put("rtcState", fsStr(rtcState)); keys.add("rtcState") }
         if (keys.isEmpty()) return
-        fields.put("lastSeenAt", fsInt(System.currentTimeMillis()))
+        fields.put("lastSeenAt", fsInt(nowMs().coerceAtLeast(activeJoinedAt)))
         keys.add("lastSeenAt")
-        scheduler.execute { patchSelfFields(fields, keys) }
+        val mySeq = seq.get()
+        scheduler.execute { patchSelfFields(fields, keys, mySeq) }
     }
 
     fun setAudioRoute(route: String) {
@@ -882,15 +1052,10 @@ object SquadSyncClient {
                     val delPeer = Request.Builder().url(firestoreDocUrl("rooms/$prevCode/peers/$prevPeer")).delete().build()
                     client.newCall(delPeer).execute().close()
 
-                    // Check remaining peers: promote oldest or clean up empty room
-                    val peersReq = Request.Builder()
-                        .url("$DEFAULT_SERVER_URL/rooms/$prevCode/peers?pageSize=12&key=$FIREBASE_API_KEY")
-                        .get()
-                        .build()
-                    val docs = client.newCall(peersReq).execute().use { resp ->
-                        if (!resp.isSuccessful) JSONArray()
-                        else runCatching { JSONObject(resp.body?.string().orEmpty()).optJSONArray("documents") }.getOrNull() ?: JSONArray()
-                    }
+                    // Check remaining peers via :runQuery (never delete an occupied room!)
+                    val peerResult = queryPeersViaRunQuery(prevCode)
+                    if (!peerResult.ok) return@runCatching
+                    val docs = peerResult.documents
                     if (docs.length() == 0) {
                         val delRoom = Request.Builder().url(firestoreDocUrl("rooms/$prevCode")).delete().build()
                         client.newCall(delRoom).execute().close()
@@ -972,6 +1137,9 @@ object SquadSyncClient {
         pollFuture = null
         activeRoomCode = ""
         selfId = ""
+        activeJoinedAt = 0L
+        lastPollErrorCount = 0
+        nextRetryAllowedAt = 0L
         activePeerIds.clear()
         localPeerRtcStates.clear()
         processedSignals.clear()

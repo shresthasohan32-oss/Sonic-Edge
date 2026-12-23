@@ -213,6 +213,13 @@ function readableError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+function isFirestoreAuthError(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (code === 'permission-denied' || code === 'unauthenticated') return true;
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err || '').toLowerCase();
+  return msg.includes('permission-denied') || msg.includes('missing or insufficient permissions') || msg.includes('unauthenticated');
+}
+
 export function useSquadVoiceRoom(
   audioConfig: AudioConfig,
   activeMode: GamingModeId,
@@ -458,13 +465,22 @@ export function useSquadVoiceRoom(
           lastSeenAt: Date.now(),
         });
       } catch (err) {
+        if (isFirestoreAuthError(err)) {
+          detachListeners();
+          setConnPhase('error');
+          setRoomNotice(null);
+          setError(
+            `Cloud authorization denied updating peer (${path}): ${readableError(err, 'Missing or insufficient permissions')}. Sync stopped; local mic DSP remains active.`
+          );
+          return;
+        }
         // Ignore missing doc if room was already exited
         if (err instanceof Error && !err.message.toLowerCase().includes('no document to update')) {
           console.warn('Peer update skipped:', err.message);
         }
       }
     },
-    []
+    [detachListeners]
   );
 
   const sendSignal = useCallback(
@@ -1103,6 +1119,15 @@ export function useSquadVoiceRoom(
         },
         (err) => {
           if (connectSeqRef.current !== seq) return;
+          if (isFirestoreAuthError(err)) {
+            detachListeners();
+            setConnPhase('error');
+            setRoomNotice(null);
+            setError(
+              `Cloud authorization denied reading squad roster (rooms/${code}/peers): ${readableError(err, 'Missing or insufficient permissions')}. Sync stopped; local mic DSP remains active.`
+            );
+            return;
+          }
           setConnPhase('error');
           setError(readableError(err, 'Lost live connection to room peers.'));
         }
@@ -1183,6 +1208,15 @@ export function useSquadVoiceRoom(
         },
         (err) => {
           if (connectSeqRef.current !== seq) return;
+          if (isFirestoreAuthError(err)) {
+            detachListeners();
+            setConnPhase('error');
+            setRoomNotice(null);
+            setError(
+              `Cloud authorization denied reading signaling queue (rooms/${code}/signals): ${readableError(err, 'Missing or insufficient permissions')}. Sync stopped; local mic DSP remains active.`
+            );
+            return;
+          }
           setConnPhase('reconnecting');
           setRoomNotice(`Signaling interrupted (${readableError(err, 'network error')}) — retrying...`);
         }

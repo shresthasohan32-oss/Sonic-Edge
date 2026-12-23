@@ -119,7 +119,9 @@ service cloud.firestore {
 
       allow delete: if isValidRoomCode(roomCode);
 
-      // Room Peers subcollection (bounded by parent room maxPlayers == 8)
+      // Room Peers subcollection (bounded by parent room maxPlayers == 8 on create).
+      // Note: Firestore Enterprise REST listDocuments (GET /peers) returns 403;
+      // clients must use structuredQuery (:runQuery) or Firebase SDK queries.
       match /peers/{peerId} {
         allow get: if isValidRoomCode(roomCode) && isValidId(peerId);
         allow list: if isValidRoomCode(roomCode)

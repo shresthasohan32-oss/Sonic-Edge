@@ -71,5 +71,5 @@ jobs:
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SONIC-EDGE-v2.4.3-release-APK
+          name: SONIC-EDGE-v2.4.4-release-APK
           path: android/app/build/outputs/apk/release/app-release.apk
