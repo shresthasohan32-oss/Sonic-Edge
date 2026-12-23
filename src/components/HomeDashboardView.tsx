@@ -44,18 +44,26 @@ interface HomeDashboardViewProps {
   isMicActive: boolean;
   levelDb: number;
   roomCode: string | null;
+  isHost: boolean;
+  recentCodes: string[];
+  initialInviteCode: string;
+  roomNotice: string | null;
+  squadError: string | null;
   displayName: string;
   squadStatus: SquadConnectionStatus;
   peerCount: number;
+  manualScene: number | undefined;
   onChangeName: (name: string) => void;
-  onCreateRoom: () => void;
+  onCreateRoom: (customCode?: string) => void;
   onJoinRoom: (code: string) => void;
+  onLeaveRoom: () => void;
   onToggleMic: () => void;
   onToggleOverlay: () => void;
   onResetOverlayPos: () => void;
   onUpdateOverlay: (patch: Partial<OverlayConfig>) => void;
   onSelectMode: (id: GamingModeId) => void;
   onOpenTab: (tab: 'voice' | 'audio' | 'overlay' | 'device') => void;
+  onSelectScene: (scene: number | undefined) => void;
   onNextBgScene: () => void;
 }
 
@@ -67,58 +75,55 @@ export function HomeDashboardView({
   isMicActive,
   levelDb,
   roomCode,
+  isHost,
+  recentCodes,
+  initialInviteCode,
+  roomNotice,
+  squadError,
   displayName,
   squadStatus,
   peerCount,
+  manualScene,
   onChangeName,
   onCreateRoom,
   onJoinRoom,
+  onLeaveRoom,
   onToggleMic,
   onToggleOverlay,
   onResetOverlayPos,
   onUpdateOverlay,
   onSelectMode,
   onOpenTab,
+  onSelectScene,
   onNextBgScene,
 }: HomeDashboardViewProps) {
-  const [joinCode, setJoinCode] = useState('');
+  const [joinCode, setJoinCode] = useState(initialInviteCode || '');
+  const [hostCode, setHostCode] = useState('');
   const [joinError, setJoinError] = useState('');
-  const [recentCodes, setRecentCodes] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem('sonic_edge_recent_codes');
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter((c) => typeof c === 'string').slice(0, 5) : [];
-    } catch {
-      return [];
-    }
-  });
   const [editingName, setEditingName] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const saveRecentCode = (code: string) => {
-    const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-    if (clean.length < 4) return;
-    setRecentCodes((prev) => {
-      const next = [clean, ...prev.filter((c) => c !== clean)].slice(0, 5);
-      try {
-        localStorage.setItem('sonic_edge_recent_codes', JSON.stringify(next));
-      } catch {
-        // Ignore.
-      }
-      return next;
-    });
-  };
-
   const handleJoinSubmit = (targetCode?: string) => {
-    const code = (targetCode ?? joinCode).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const code = (targetCode ?? joinCode).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
     if (code.length < 4) {
       setJoinError('Enter at least 4 letters or numbers.');
       return;
     }
     setJoinError('');
-    saveRecentCode(code);
     onJoinRoom(code);
     setJoinCode('');
+    onOpenTab('voice');
+  };
+
+  const handleHostSubmit = () => {
+    const cleaned = hostCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (hostCode.trim() && cleaned.length < 4) {
+      setJoinError('Custom host code must be 4–8 characters (or leave blank for random).');
+      return;
+    }
+    setJoinError('');
+    onCreateRoom(cleaned || undefined);
+    setHostCode('');
     onOpenTab('voice');
   };
 
@@ -301,7 +306,7 @@ export function HomeDashboardView({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-white">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                <span>Sonic Edge v2.3</span>
+                <span>Sonic Edge v2.4</span>
               </div>
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
             </div>
@@ -345,12 +350,34 @@ export function HomeDashboardView({
               <button
                 type="button"
                 onClick={onNextBgScene}
-                title="Change anime hero background scene"
+                title="Cycle anime hero background scene"
                 className="inline-flex items-center gap-1 rounded-lg border border-[#253759] bg-[#0C172B] px-2 py-1 text-[10px] font-semibold text-cyan-300 cursor-pointer"
               >
                 <Sparkles className="h-3 w-3" />
-                Scene
+                {manualScene === undefined ? 'Auto' : manualScene === 0 ? 'Wolf' : manualScene === 1 ? 'Sniper' : 'Hero'}
               </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { label: 'Auto', val: undefined as number | undefined },
+                { label: 'Wolf', val: 0 },
+                { label: 'Sniper', val: 1 },
+                { label: 'Hero', val: 2 },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => onSelectScene(item.val)}
+                  className={`rounded-md border py-1 text-[10px] font-semibold cursor-pointer ${
+                    manualScene === item.val
+                      ? 'border-[#00D4FF] bg-[#00D4FF]/15 text-[#00D4FF]'
+                      : 'border-[#1E3150] bg-[#0B1426] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
 
             <div className="space-y-3">
@@ -500,7 +527,7 @@ export function HomeDashboardView({
         </div>
       </section>
 
-      {/* Card 6: Your Squad Team + Create Squad Room! */}
+      {/* Card 6: Your Squad Team + Host Room (Random or Custom Code) */}
       <section className="rounded-2xl p-[1px] bg-gradient-to-r from-[#8B5CF6] via-[#3B82F6] to-[#00D4FF] shadow-[0_0_24px_rgba(139,92,246,0.2)]">
         <div className="rounded-[15px] bg-[#0B0920]/90 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -508,25 +535,50 @@ export function HomeDashboardView({
               <Users className="h-4 w-4 text-[#C084FC]" />
               <span>Your Squad Team</span>
               {roomCode && (
-                <span className="text-[11px] font-normal text-emerald-400">
-                  · {peerCount + 1} in room
+                <span className="text-[11px] font-semibold text-emerald-400">
+                  · {isHost ? 'HOST' : 'JOINED'} · {peerCount + 1}/8
                 </span>
               )}
             </div>
 
-            <button
-              type="button"
-              disabled={squadStatus === 'connecting'}
-              onClick={() => {
-                onCreateRoom();
-                onOpenTab('voice');
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#22D3EE] to-[#8B5CF6] px-3.5 py-2 text-xs font-bold text-[#040914] cursor-pointer disabled:opacity-60"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {roomCode ? 'Open Room' : 'Create Squad Room'}
-            </button>
+            <div className="flex items-center gap-1.5">
+              {roomCode && (
+                <button
+                  type="button"
+                  onClick={onLeaveRoom}
+                  className="rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-2 text-[11px] font-semibold text-red-200 cursor-pointer"
+                >
+                  Leave
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={squadStatus === 'connecting'}
+                onClick={() => (roomCode ? onOpenTab('voice') : handleHostSubmit())}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#22D3EE] to-[#8B5CF6] px-3.5 py-2 text-xs font-bold text-[#040914] cursor-pointer disabled:opacity-60"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {roomCode ? 'Open Room' : 'Host Room'}
+              </button>
+            </div>
           </div>
+
+          {!roomCode && (
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                maxLength={8}
+                value={hostCode}
+                onChange={(e) => {
+                  setJoinError('');
+                  setHostCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+                }}
+                placeholder="CUSTOM HOST CODE (OPTIONAL)"
+                aria-label="Optional custom host code"
+                className="min-w-0 flex-1 h-9 rounded-xl border border-[#2D3B5E] bg-[#060B18] px-3 font-mono text-[11px] tracking-[0.14em] text-center text-purple-200 placeholder:text-slate-500 focus:border-[#A855F7] focus:outline-none"
+              />
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -578,6 +630,12 @@ export function HomeDashboardView({
               </button>
             </div>
           </div>
+
+          {(roomNotice || squadError) && (
+            <p className={`text-[11px] ${squadError ? 'text-red-300' : 'text-cyan-200'}`}>
+              {squadError || roomNotice}
+            </p>
+          )}
         </div>
       </section>
 
@@ -588,7 +646,7 @@ export function HomeDashboardView({
             <LogIn className="h-4 w-4 text-[#00D4FF]" />
             <span>Join Team</span>
           </div>
-          <span className="text-[11px] text-slate-400">Live WebRTC room code</span>
+          <span className="text-[11px] text-slate-400">Joins exact room code</span>
         </div>
 
         <form
@@ -606,7 +664,7 @@ export function HomeDashboardView({
               setJoinError('');
               setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
             }}
-            placeholder="ENTER CODE (E.G. SE492X)"
+            placeholder="ENTER CODE (E.G. TEAM7)"
             aria-label="Team room code to join"
             className="min-w-0 flex-1 h-11 rounded-xl border border-[#273B63] bg-[#060B18] px-3 font-mono text-xs tracking-[0.16em] text-center text-[#00D4FF] placeholder:text-slate-500 focus:border-[#00D4FF] focus:outline-none"
           />

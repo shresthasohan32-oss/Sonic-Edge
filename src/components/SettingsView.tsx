@@ -54,6 +54,12 @@ export function SettingsView({
   const [zipping, setZipping] = useState(false);
   const [measuredHz, setMeasuredHz] = useState<number | null>(null);
   const [selectedBrand, setSelectedBrand] = useState<string>('all');
+  const [serverCheck, setServerCheck] = useState<{
+    state: 'idle' | 'checking' | 'online' | 'error';
+    latencyMs?: number;
+    activeRooms?: number;
+    totalPlayers?: number;
+  }>({ state: 'idle' });
   const [githubUrl, setGithubUrl] = useState<string>(() => {
     try {
       return localStorage.getItem('sonic_edge_github_url') || '';
@@ -61,6 +67,24 @@ export function SettingsView({
       return '';
     }
   });
+
+  const checkRoomServer = async () => {
+    setServerCheck({ state: 'checking' });
+    const start = performance.now();
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      if (!res.ok) throw new Error('bad status');
+      const data = await res.json();
+      setServerCheck({
+        state: 'online',
+        latencyMs: Math.round(performance.now() - start),
+        activeRooms: Number(data.activeRooms ?? 0),
+        totalPlayers: Number(data.totalPlayers ?? 0),
+      });
+    } catch {
+      setServerCheck({ state: 'error' });
+    }
+  };
 
   useEffect(() => {
     let frames = 0;
@@ -484,13 +508,31 @@ export function SettingsView({
             <h3 className="text-base font-semibold text-slate-100">Security & Privacy</h3>
           </div>
           <ul className="space-y-1.5 text-xs text-slate-400 list-disc pl-4">
-            <li>Zero INTERNET permission in the Android manifest.</li>
+            <li>Live squad room sync uses INTERNET only when you Host or Join a room.</li>
             <li>Zero voice recording saved to disk by default.</li>
             <li>Zero ads, trackers, or third-party analytics SDKs.</li>
             <li>Zero Accessibility service required for core features.</li>
           </ul>
+          <div className="pt-2 border-t border-[#1E293B] flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-400">
+              {serverCheck.state === 'online'
+                ? `Room server online · ${serverCheck.latencyMs} ms · ${serverCheck.activeRooms} rooms (${serverCheck.totalPlayers} players)`
+                : serverCheck.state === 'error'
+                ? 'Room server unreachable'
+                : serverCheck.state === 'checking'
+                ? 'Checking server...'
+                : 'Live room server check'}
+            </span>
+            <button
+              type="button"
+              onClick={checkRoomServer}
+              className="rounded-md border border-[#1E3A5F] bg-[#141D2D] px-2.5 py-1 text-[11px] font-semibold text-[#00D4FF] cursor-pointer shrink-0"
+            >
+              Test Server
+            </button>
+          </div>
           <p className="pt-2 border-t border-[#1E293B] text-xs text-slate-500">
-            SONIC EDGE v2.3.0 · Local DSP Studio + Native Kotlin Source
+            SONIC EDGE v2.4.0 · Live Squad + DSP Studio + Native Kotlin
           </p>
         </section>
       </div>

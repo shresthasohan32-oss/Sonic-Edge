@@ -21,6 +21,9 @@ interface PeerRecord {
   socket: WebSocket;
   roomCode: string;
   displayName: string;
+  role: string;
+  isHost: boolean;
+  client: 'web' | 'android';
   muted: boolean;
   deafened: boolean;
   speaking: boolean;
@@ -32,6 +35,9 @@ interface PeerRecord {
 interface PeerPublic {
   id: string;
   displayName: string;
+  role: string;
+  isHost: boolean;
+  client: 'web' | 'android';
   muted: boolean;
   deafened: boolean;
   speaking: boolean;
@@ -52,6 +58,15 @@ function sanitizeName(raw: unknown): string {
   if (typeof raw !== 'string') return 'Player';
   const cleaned = raw.trim().replace(/[\r\n\t<>]/g, '').slice(0, 24);
   return cleaned || 'Player';
+}
+
+function sanitizeRole(raw: unknown): string {
+  const allowed = new Set(['IGL', 'Rusher', 'Sniper', 'Support']);
+  return typeof raw === 'string' && allowed.has(raw) ? raw : 'IGL';
+}
+
+function sanitizeClient(raw: unknown): 'web' | 'android' {
+  return raw === 'android' ? 'android' : 'web';
 }
 
 function sanitizeMode(raw: unknown): string {
@@ -82,6 +97,9 @@ function toPublic(peer: PeerRecord): PeerPublic {
   return {
     id: peer.id,
     displayName: peer.displayName,
+    role: peer.role,
+    isHost: peer.isHost,
+    client: peer.client,
     muted: peer.muted,
     deafened: peer.deafened,
     speaking: peer.speaking,
@@ -126,6 +144,17 @@ function removePeerFromRoom(socket: WebSocket) {
       type: 'peer:left',
       peerId: peer.id,
     });
+    if (peer.isHost) {
+      const nextHost = Array.from(room.values()).sort((a, b) => a.joinedAt - b.joinedAt)[0];
+      if (nextHost) {
+        nextHost.isHost = true;
+        broadcastToRoom(peer.roomCode, {
+          type: 'peer:updated',
+          peerId: nextHost.id,
+          patch: { isHost: true },
+        });
+      }
+    }
   }
 }
 
@@ -134,9 +163,11 @@ async function startServer() {
   app.use(express.json({ limit: '32kb' }));
 
   app.get('/api/health', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
     res.json({
       ok: true,
       activeRooms: rooms.size,
+      totalPlayers: Array.from(rooms.values()).reduce((sum, r) => sum + r.size, 0),
     });
   });
 
@@ -147,6 +178,7 @@ async function startServer() {
       res.status(400).json({ exists: false, message: 'Invalid room code format.' });
       return;
     }
+    res.setHeader('Access-Control-Allow-Origin', '*');
     const room = rooms.get(code);
     if (!room) {
       res.json({ exists: false, code, playerCount: 0, maxPlayers: MAX_PEERS_PER_ROOM });
@@ -213,19 +245,36 @@ async function startServer() {
         // Leave any previous room first to stay idempotent
         removePeerFromRoom(socket);
 
+        const requestedCode = normalizeRoomCode(msg.code);
         let roomCode = '';
+        let autoCreated = false;
+
         if (type === 'room:create') {
-          if (rooms.size >= MAX_ROOMS) {
-            sendJson(socket, {
-              type: 'room:error',
-              message: 'Server room capacity reached. Try joining an existing code.',
-            });
-            return;
+          if (requestedCode.length >= 4) {
+            roomCode = requestedCode;
+            if (!rooms.has(roomCode)) {
+              if (rooms.size >= MAX_ROOMS) {
+                sendJson(socket, {
+                  type: 'room:error',
+                  message: 'Server room capacity reached. Try joining an existing code.',
+                });
+                return;
+              }
+              rooms.set(roomCode, new Map());
+            }
+          } else {
+            if (rooms.size >= MAX_ROOMS) {
+              sendJson(socket, {
+                type: 'room:error',
+                message: 'Server room capacity reached. Try joining an existing code.',
+              });
+              return;
+            }
+            roomCode = generateRoomCode();
+            rooms.set(roomCode, new Map());
           }
-          roomCode = generateRoomCode();
-          rooms.set(roomCode, new Map());
         } else {
-          roomCode = normalizeRoomCode(msg.code);
+          roomCode = requestedCode;
           if (roomCode.length < 4) {
             sendJson(socket, {
               type: 'room:error',
@@ -233,30 +282,38 @@ async function startServer() {
             });
             return;
           }
-          const existing = rooms.get(roomCode);
-          if (!existing) {
-            sendJson(socket, {
-              type: 'room:error',
-              message: `Room "${roomCode}" was not found. Double-check the code or create a new room.`,
-            });
-            return;
-          }
-          if (existing.size >= MAX_PEERS_PER_ROOM) {
-            sendJson(socket, {
-              type: 'room:error',
-              message: `Room "${roomCode}" is full (max ${MAX_PEERS_PER_ROOM} players).`,
-            });
-            return;
+          if (!rooms.has(roomCode)) {
+            if (rooms.size >= MAX_ROOMS) {
+              sendJson(socket, {
+                type: 'room:error',
+                message: 'Server room capacity reached. Try again shortly.',
+              });
+              return;
+            }
+            rooms.set(roomCode, new Map());
+            autoCreated = true;
           }
         }
 
         const room = rooms.get(roomCode)!;
+        if (room.size >= MAX_PEERS_PER_ROOM) {
+          sendJson(socket, {
+            type: 'room:error',
+            message: `Room "${roomCode}" is full (max ${MAX_PEERS_PER_ROOM} players).`,
+          });
+          return;
+        }
+
         const peerId = crypto.randomUUID();
+        const isFirstPeer = room.size === 0;
         const record: PeerRecord = {
           id: peerId,
           socket,
           roomCode,
           displayName: sanitizeName(msg.displayName),
+          role: sanitizeRole(msg.role),
+          isHost: isFirstPeer,
+          client: sanitizeClient(msg.client),
           muted: Boolean(msg.muted),
           deafened: Boolean(msg.deafened),
           speaking: false,
@@ -273,6 +330,8 @@ async function startServer() {
           type: 'room:joined',
           code: roomCode,
           selfId: peerId,
+          isHost: record.isHost,
+          autoCreated,
           maxPlayers: MAX_PEERS_PER_ROOM,
           peers: existingPeers,
         });
@@ -314,6 +373,10 @@ async function startServer() {
         if (typeof msg.mode === 'string') {
           sender.mode = sanitizeMode(msg.mode);
           patch.mode = sender.mode;
+        }
+        if (typeof msg.role === 'string') {
+          sender.role = sanitizeRole(msg.role);
+          patch.role = sender.role;
         }
         if (typeof msg.displayName === 'string') {
           sender.displayName = sanitizeName(msg.displayName);

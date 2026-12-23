@@ -4,6 +4,7 @@ import type {
   GamingModeId,
   SquadConnectionStatus,
   SquadPeer,
+  SquadRole,
 } from '../types/sonic';
 
 interface RemoteAudioHandle {
@@ -47,6 +48,8 @@ export function useSquadVoiceRoom(
   const [status, setStatus] = useState<SquadConnectionStatus>('disconnected');
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const [selfId, setSelfId] = useState<string | null>(null);
+  const [isHost, setIsHost] = useState(false);
+  const [roomNotice, setRoomNotice] = useState<string | null>(null);
   const [maxPlayers, setMaxPlayers] = useState(8);
   const [peers, setPeers] = useState<SquadPeer[]>([]);
   const [deafened, setDeafened] = useState(false);
@@ -62,6 +65,25 @@ export function useSquadVoiceRoom(
       return 'Player';
     }
   });
+  const [role, setRoleState] = useState<SquadRole>(() => {
+    try {
+      const saved = localStorage.getItem('sonic_edge_role');
+      return saved === 'Rusher' || saved === 'Sniper' || saved === 'Support' ? saved : 'IGL';
+    } catch {
+      return 'IGL';
+    }
+  });
+  const [recentCodes, setRecentCodes] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('sonic_edge_recent_codes');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((c): c is string => typeof c === 'string' && c.length >= 4).slice(0, 6)
+        : [];
+    } catch {
+      return [];
+    }
+  });
   const [initialInviteCode] = useState<string>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -75,6 +97,8 @@ export function useSquadVoiceRoom(
   configRef.current = audioConfig;
   const modeRef = useRef(activeMode);
   modeRef.current = activeMode;
+  const roleRef = useRef<SquadRole>(role);
+  roleRef.current = role;
   const deafenedRef = useRef(deafened);
   deafenedRef.current = deafened;
   const pttEnabledRef = useRef(pttEnabled);
@@ -85,6 +109,9 @@ export function useSquadVoiceRoom(
   displayNameRef.current = displayName;
   const roomCodeRef = useRef<string | null>(null);
   roomCodeRef.current = roomCode;
+  const selfIdRef = useRef<string | null>(null);
+  selfIdRef.current = selfId;
+  const connectSeqRef = useRef(0);
 
   const wsRef = useRef<WebSocket | null>(null);
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
@@ -119,6 +146,20 @@ export function useSquadVoiceRoom(
       // Ignore storage errors.
     }
   }, [displayName]);
+
+  const saveRecentCode = useCallback((code: string) => {
+    const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (clean.length < 4) return;
+    setRecentCodes((prev) => {
+      const next = [clean, ...prev.filter((c) => c !== clean)].slice(0, 6);
+      try {
+        localStorage.setItem('sonic_edge_recent_codes', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors.
+      }
+      return next;
+    });
+  }, []);
 
   const sendWs = useCallback((payload: Record<string, unknown>) => {
     const ws = wsRef.current;
@@ -386,9 +427,12 @@ export function useSquadVoiceRoom(
           g.gain.setTargetAtTime(0, c.currentTime, 0.015);
           holdFrames = 0;
         } else if (curCfg.masterEnabled && curCfg.noiseSuppression !== 'off') {
-          const thresh = getGateThresholdDb(curCfg.noiseSuppression);
+          const thresh = Math.max(
+            -60,
+            Math.min(-15, curCfg.gateThresholdDb ?? getGateThresholdDb(curCfg.noiseSuppression))
+          );
           const open = db >= thresh;
-          g.gain.setTargetAtTime(open ? 1.0 : 0.06, c.currentTime, open ? 0.012 : 0.08);
+          g.gain.setTargetAtTime(open ? 1.0 : 0.04, c.currentTime, open ? 0.012 : 0.08);
           holdFrames = open ? 4 : Math.max(0, holdFrames - 1);
         } else {
           g.gain.setTargetAtTime(1.0, c.currentTime, 0.02);
@@ -403,7 +447,25 @@ export function useSquadVoiceRoom(
         }
       }, 80);
 
-      return dest.stream;
+      // Attach new mic tracks to any peer connections that opened before mic resolved
+      const stream = dest.stream;
+      const tracks = stream.getAudioTracks();
+      if (tracks.length > 0) {
+        for (const [peerId, pc] of pcsRef.current.entries()) {
+          const hasAudio = pc.getSenders().some((s) => s.track && s.track.kind === 'audio');
+          if (!hasAudio) {
+            tracks.forEach((t) => pc.addTrack(t, stream));
+            pc.createOffer({ offerToReceiveAudio: true })
+              .then((offer) => pc.setLocalDescription(offer).then(() => offer))
+              .then((offer) =>
+                sendWs({ type: 'rtc:signal', targetId: peerId, signal: { sdp: offer } })
+              )
+              .catch(() => undefined);
+          }
+        }
+      }
+
+      return stream;
     } catch {
       setMicWarning('Microphone blocked — joined as listener. Enable mic permission to speak.');
       return null;
@@ -548,6 +610,7 @@ export function useSquadVoiceRoom(
       const type = String(msg.type || '');
       if (type === 'room:error') {
         setError(String(msg.message || 'Unable to join room.'));
+        setRoomNotice(null);
         setStatus('disconnected');
         stopVoiceCapture();
         return;
@@ -556,16 +619,37 @@ export function useSquadVoiceRoom(
       if (type === 'room:joined') {
         const code = String(msg.code || '');
         const myId = String(msg.selfId || '');
+        const amHost = Boolean(msg.isHost);
+        const wasAutoCreated = Boolean(msg.autoCreated);
         const initialPeers = Array.isArray(msg.peers) ? msg.peers : [];
+        roomCodeRef.current = code;
+        selfIdRef.current = myId;
         setRoomCode(code);
         setSelfId(myId);
+        setIsHost(amHost);
         setMaxPlayers(Number(msg.maxPlayers) || 8);
         setError(null);
         setStatus('connected');
+        saveRecentCode(code);
+
+        if (initialPeers.length === 0) {
+          setRoomNotice(
+            wasAutoCreated
+              ? `Opened room ${code} as Host — share this exact code so your squad joins the same room.`
+              : `Hosting room ${code} — share this code for teammates to join.`
+          );
+        } else {
+          setRoomNotice(
+            `Joined room ${code} with ${initialPeers.length} teammate${initialPeers.length === 1 ? '' : 's'}.`
+          );
+        }
 
         const mapped: SquadPeer[] = initialPeers.map((p: Record<string, unknown>) => ({
           id: String(p.id),
           displayName: String(p.displayName || 'Player'),
+          role: (p.role === 'Rusher' || p.role === 'Sniper' || p.role === 'Support' ? p.role : 'IGL') as SquadRole,
+          isHost: Boolean(p.isHost),
+          client: p.client === 'android' ? 'android' : 'web',
           muted: Boolean(p.muted),
           deafened: Boolean(p.deafened),
           speaking: Boolean(p.speaking),
@@ -575,7 +659,9 @@ export function useSquadVoiceRoom(
           rtcState: 'connecting',
         }));
         setPeers(mapped);
-        mapped.forEach((p) => createPeerConnection(p.id, true));
+        mapped.forEach((p) => {
+          if (p.client !== 'android') createPeerConnection(p.id, true);
+        });
         return;
       }
 
@@ -583,6 +669,7 @@ export function useSquadVoiceRoom(
         const p = msg.peer as Record<string, unknown> | undefined;
         if (!p || !p.id) return;
         const pid = String(p.id);
+        const peerClient: 'web' | 'android' = p.client === 'android' ? 'android' : 'web';
         setPeers((prev) => {
           if (prev.some((x) => x.id === pid)) return prev;
           return [
@@ -590,17 +677,20 @@ export function useSquadVoiceRoom(
             {
               id: pid,
               displayName: String(p.displayName || 'Player'),
+              role: (p.role === 'Rusher' || p.role === 'Sniper' || p.role === 'Support' ? p.role : 'IGL') as SquadRole,
+              isHost: Boolean(p.isHost),
+              client: peerClient,
               muted: Boolean(p.muted),
               deafened: Boolean(p.deafened),
               speaking: Boolean(p.speaking),
               mode: String(p.mode || 'tournament'),
               joinedAt: Number(p.joinedAt) || Date.now(),
               volume: peerVolumesRef.current.get(pid) ?? 1,
-              rtcState: 'connecting',
+              rtcState: peerClient === 'android' ? 'connected' : 'connecting',
             },
           ];
         });
-        createPeerConnection(pid, false);
+        if (peerClient !== 'android') createPeerConnection(pid, false);
         return;
       }
 
@@ -616,6 +706,9 @@ export function useSquadVoiceRoom(
         const pid = String(msg.peerId || '');
         const patch = (msg.patch || {}) as Partial<SquadPeer>;
         if (!pid) return;
+        if (pid === selfIdRef.current && typeof patch.isHost === 'boolean') {
+          setIsHost(patch.isHost);
+        }
         setPeers((prev) => prev.map((p) => (p.id === pid ? { ...p, ...patch } : p)));
         return;
       }
@@ -629,6 +722,13 @@ export function useSquadVoiceRoom(
         if (!fromId || !signal) return;
         const pc = createPeerConnection(fromId, false);
         if (signal.sdp) {
+          if (signal.sdp.type === 'offer' && pc.signalingState !== 'stable') {
+            try {
+              await pc.setLocalDescription({ type: 'rollback' });
+            } catch {
+              // Ignore rollback issues on older browsers.
+            }
+          }
           await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
           if (signal.sdp.type === 'offer') {
             const answer = await pc.createAnswer();
@@ -644,65 +744,114 @@ export function useSquadVoiceRoom(
         }
       }
     },
-    [cleanupPeer, createPeerConnection, sendWs, stopVoiceCapture]
+    [cleanupPeer, createPeerConnection, saveRecentCode, sendWs, stopVoiceCapture]
   );
 
   const connectAndEnterRoom = useCallback(
-    async (action: 'create' | 'join', targetCode?: string) => {
+    (action: 'create' | 'join', targetCode?: string) => {
+      const seq = ++connectSeqRef.current;
+      const normalized = (targetCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+
       setError(null);
+      setRoomNotice(null);
       setStatus('connecting');
       intentToStayRef.current = true;
       if (reconnectTimerRef.current !== null) {
         window.clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
       }
+
+      // Immediately clear previous room state so a closing socket can never reconnect to an old room
       cleanupAllPeers();
-      if (wsRef.current) {
-        wsRef.current.onclose = null;
-        wsRef.current.close();
-        wsRef.current = null;
+      setPeers([]);
+      setIsHost(false);
+      roomCodeRef.current = normalized.length >= 4 ? normalized : null;
+      if (action === 'join' && normalized.length >= 4) {
+        setRoomCode(normalized);
+      } else {
+        setRoomCode(null);
       }
 
-      await prepareProcessedMic();
+      if (wsRef.current) {
+        const old = wsRef.current;
+        wsRef.current = null;
+        old.onopen = null;
+        old.onmessage = null;
+        old.onerror = null;
+        old.onclose = null;
+        try {
+          if (old.readyState === WebSocket.OPEN) {
+            old.send(JSON.stringify({ type: 'room:leave' }));
+          }
+          old.close();
+        } catch {
+          // Ignore close failures.
+        }
+      }
 
+      // Open signaling WebSocket immediately; prepare mic in parallel so joins feel instant!
       const ws = new WebSocket(getWsUrl());
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (wsRef.current !== ws || connectSeqRef.current !== seq) return;
         const payload: Record<string, unknown> = {
           type: action === 'create' ? 'room:create' : 'room:join',
           displayName: displayNameRef.current.trim() || 'Player',
+          role: roleRef.current,
+          client: 'web',
           muted: configRef.current.micMuted || deafenedRef.current,
           deafened: deafenedRef.current,
           mode: modeRef.current,
         };
-        if (action === 'join' && targetCode) payload.code = targetCode;
+        if (normalized.length >= 4) payload.code = normalized;
         ws.send(JSON.stringify(payload));
       };
 
-      ws.onmessage = (event) => handleServerMessage(String(event.data));
-      ws.onerror = () =>
+      ws.onmessage = (event) => {
+        if (wsRef.current !== ws || connectSeqRef.current !== seq) return;
+        handleServerMessage(String(event.data));
+      };
+      ws.onerror = () => {
+        if (wsRef.current !== ws || connectSeqRef.current !== seq) return;
         setError('Could not reach the voice server. Check your internet connection.');
+      };
       ws.onclose = () => {
+        if (wsRef.current !== ws || connectSeqRef.current !== seq) return;
+        wsRef.current = null;
         cleanupAllPeers();
-        if (intentToStayRef.current && roomCodeRef.current) {
+        const stayCode = roomCodeRef.current;
+        if (intentToStayRef.current && stayCode) {
           setStatus('reconnecting');
           reconnectTimerRef.current = window.setTimeout(() => {
-            if (intentToStayRef.current && roomCodeRef.current) {
-              connectAndEnterRoom('join', roomCodeRef.current);
+            if (intentToStayRef.current && roomCodeRef.current === stayCode) {
+              connectAndEnterRoom('join', stayCode);
             }
           }, 2200);
         } else {
           setStatus('disconnected');
         }
       };
+
+      // Capture mic asynchronously without blocking room join
+      if (!processedStreamRef.current) {
+        void prepareProcessedMic();
+      }
     },
     [cleanupAllPeers, handleServerMessage, prepareProcessedMic]
   );
 
-  const createRoom = useCallback(async () => {
-    await connectAndEnterRoom('create');
-  }, [connectAndEnterRoom]);
+  const createRoom = useCallback(
+    async (customCode?: string) => {
+      const cleaned = (customCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+      if (customCode && cleaned.length > 0 && cleaned.length < 4) {
+        setError('Custom host code must be 4–8 letters or numbers (or leave blank for random).');
+        return;
+      }
+      connectAndEnterRoom('create', cleaned || undefined);
+    },
+    [connectAndEnterRoom]
+  );
 
   const joinRoom = useCallback(
     async (code: string) => {
@@ -711,27 +860,42 @@ export function useSquadVoiceRoom(
         setError('Enter a valid 4–8 character room code.');
         return;
       }
-      await connectAndEnterRoom('join', normalized);
+      connectAndEnterRoom('join', normalized);
     },
     [connectAndEnterRoom]
   );
 
   const leaveRoom = useCallback(() => {
+    connectSeqRef.current++;
     intentToStayRef.current = false;
+    roomCodeRef.current = null;
+    selfIdRef.current = null;
     if (reconnectTimerRef.current !== null) {
       window.clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: 'room:leave' }));
-      wsRef.current.onclose = null;
-      wsRef.current.close();
+    if (wsRef.current) {
+      const old = wsRef.current;
+      wsRef.current = null;
+      old.onopen = null;
+      old.onmessage = null;
+      old.onerror = null;
+      old.onclose = null;
+      try {
+        if (old.readyState === WebSocket.OPEN) {
+          old.send(JSON.stringify({ type: 'room:leave' }));
+        }
+        old.close();
+      } catch {
+        // Ignore close errors.
+      }
     }
-    wsRef.current = null;
     cleanupAllPeers();
     stopVoiceCapture();
     setRoomCode(null);
     setSelfId(null);
+    setIsHost(false);
+    setRoomNotice(null);
     setPeers([]);
     setStatus('disconnected');
     setError(null);
@@ -768,6 +932,21 @@ export function useSquadVoiceRoom(
     [sendWs]
   );
 
+  const updateRole = useCallback(
+    (nextRole: SquadRole) => {
+      setRoleState(nextRole);
+      try {
+        localStorage.setItem('sonic_edge_role', nextRole);
+      } catch {
+        // Ignore storage errors.
+      }
+      if (roomCodeRef.current) {
+        sendWs({ type: 'peer:update', role: nextRole });
+      }
+    },
+    [sendWs]
+  );
+
   const toggleDeafen = useCallback(() => {
     setDeafened((prev) => {
       const next = !prev;
@@ -796,10 +975,15 @@ export function useSquadVoiceRoom(
     status,
     roomCode,
     selfId,
+    isHost,
+    roomNotice,
+    recentCodes,
     maxPlayers,
     peers,
     displayName,
     setDisplayName: updateCallsign,
+    role,
+    setRole: updateRole,
     initialInviteCode,
     deafened,
     toggleDeafen,

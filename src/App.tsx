@@ -12,6 +12,7 @@ import {
   Settings,
   SlidersHorizontal,
 } from 'lucide-react';
+import sonicLogo from './assets/images/sonic_edge_logo.jpg';
 import { useSonicAudioEngine } from './audio/useSonicAudioEngine';
 import { useSquadVoiceRoom } from './audio/useSquadVoiceRoom';
 import { AnimatedHeroBackground } from './components/AnimatedHeroBackground';
@@ -68,7 +69,15 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<AppTab>('home');
+  const [tab, setTab] = useState<AppTab>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const code = (params.get('room') || '').replace(/[^A-Za-z0-9]/g, '');
+      return code.length >= 4 ? 'voice' : 'home';
+    } catch {
+      return 'home';
+    }
+  });
   const [audioSubTab, setAudioSubTab] = useState<'mic' | 'eq'>('mic');
   const [audioConfig, setAudioConfig] = useState<AudioConfig>(() =>
     loadJson<AudioConfig>(STORAGE_KEYS.audio, DEFAULT_AUDIO_CONFIG)
@@ -188,7 +197,7 @@ export default function App() {
   }, [engine]);
 
   const handleNextScene = useCallback(() => {
-    setManualScene((prev) => (prev === undefined ? 1 : (prev + 1) % 3));
+    setManualScene((prev) => (prev === undefined ? 0 : prev >= 2 ? undefined : prev + 1));
   }, []);
 
   const navItems: { id: AppTab; label: string; icon: React.ReactNode }[] = [
@@ -213,7 +222,7 @@ export default function App() {
             className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer text-left"
           >
             <img
-              src="/assets/aistudio/Neon_Gaming_Voice_Emblem_7f44cebd.png"
+              src={sonicLogo}
               alt="SONIC EDGE logo"
               className="h-10 w-10 rounded-full object-cover border-2 border-[#00D4FF]/70 shadow-[0_0_16px_rgba(0,212,255,0.45)]"
             />
@@ -222,7 +231,7 @@ export default function App() {
                 SONIC <span className="text-[#00D4FF]">EDGE</span>
               </span>
               <p className="flex items-center gap-1 text-[11px] text-slate-300">
-                <span>v2.3 · Native DSP Ready</span>
+                <span>v2.4 · Live Squad &amp; DSP</span>
                 <CheckCircle2 className="h-3 w-3 text-emerald-400" />
               </p>
             </div>
@@ -287,18 +296,26 @@ export default function App() {
             isMicActive={engine.isMicActive}
             levelDb={engine.levelDb}
             roomCode={squad.roomCode}
+            isHost={squad.isHost}
+            recentCodes={squad.recentCodes}
+            initialInviteCode={squad.initialInviteCode}
+            roomNotice={squad.roomNotice}
+            squadError={squad.error}
             displayName={squad.displayName}
             squadStatus={squad.status}
             peerCount={squad.peers.length}
+            manualScene={manualScene}
             onChangeName={squad.setDisplayName}
             onCreateRoom={squad.createRoom}
             onJoinRoom={squad.joinRoom}
+            onLeaveRoom={squad.leaveRoom}
             onToggleMic={handleToggleMic}
             onToggleOverlay={() => handleUpdateOverlay({ enabled: !overlayConfig.enabled })}
             onResetOverlayPos={handleResetOverlayPos}
             onUpdateOverlay={handleUpdateOverlay}
             onSelectMode={handleSelectMode}
             onOpenTab={setTab}
+            onSelectScene={setManualScene}
             onNextBgScene={handleNextScene}
           />
         )}
@@ -307,9 +324,13 @@ export default function App() {
           <SquadVoiceView
             status={squad.status}
             roomCode={squad.roomCode}
+            isHost={squad.isHost}
+            roomNotice={squad.roomNotice}
+            recentCodes={squad.recentCodes}
             maxPlayers={squad.maxPlayers}
             peers={squad.peers}
             displayName={squad.displayName}
+            role={squad.role}
             initialInviteCode={squad.initialInviteCode}
             audioConfig={audioConfig}
             activeMode={activeMode}
@@ -320,6 +341,7 @@ export default function App() {
             error={squad.error}
             micWarning={squad.micWarning}
             onChangeName={squad.setDisplayName}
+            onChangeRole={squad.setRole}
             onCreateRoom={squad.createRoom}
             onJoinRoom={squad.joinRoom}
             onLeaveRoom={squad.leaveRoom}

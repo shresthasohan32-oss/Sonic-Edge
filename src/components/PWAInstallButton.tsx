@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, QrCode, X } from 'lucide-react';
+import sonicLogo from '../assets/images/sonic_edge_logo.jpg';
 import { getShareableBaseUrl, QrCodeCard } from './QrCodeCard';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -125,7 +126,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <img
-                  src="/assets/aistudio/Neon_Gaming_Voice_Emblem_7f44cebd.png"
+                  src={sonicLogo}
                   alt="SONIC EDGE"
                   className="h-8 w-8 rounded-lg object-cover border border-[#00D4FF]/40"
                 />

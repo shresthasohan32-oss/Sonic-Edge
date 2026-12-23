@@ -164,7 +164,8 @@ class SonicAudioEngine(private val context: Context) {
                 if (read > 0) {
                     val cfg = SonicState.current
                     val boostGain = 10.0.pow(cfg.micBoostDb.coerceIn(0, 18) / 20.0)
-                    val effectiveMuted = cfg.muted || (cfg.pttEnabled && !cfg.pttHeld)
+                    val outGain = 10.0.pow(cfg.outputGainDb.coerceIn(-6, 3) / 20.0)
+                    val effectiveMuted = cfg.muted || cfg.deafened || (cfg.pttEnabled && !cfg.pttHeld)
 
                     // First-order RC high-pass filter coefficient for adjustable rumble cut
                     val hpFreq = cfg.highPassHz.coerceIn(40, 250).toDouble()
@@ -207,11 +208,11 @@ class SonicAudioEngine(private val context: Context) {
                         }
 
                         sum += x * x
-                        outBuffer[i] = if (effectiveMuted) 0 else (x.coerceIn(-0.98, 0.98) * 32767.0).toInt().toShort()
+                        outBuffer[i] = if (effectiveMuted) 0 else ((x * outGain).coerceIn(-0.98, 0.98) * 32767.0).toInt().toShort()
                     }
 
                     // Optional headphone sidetone monitor (keep OFF on open speakers!)
-                    if (cfg.monitorEnabled && !effectiveMuted) {
+                    if (cfg.monitorEnabled && !effectiveMuted && !cfg.deafened) {
                         monitorTrack?.write(outBuffer, 0, read, AudioTrack.WRITE_NON_BLOCKING)
                     }
 

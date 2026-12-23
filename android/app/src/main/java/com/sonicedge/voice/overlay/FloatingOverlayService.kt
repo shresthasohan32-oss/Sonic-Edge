@@ -26,6 +26,7 @@ class FloatingOverlayService : Service() {
 
     companion object {
         const val ACTION_RESET_POS = "com.sonicedge.voice.OVERLAY_RESET_POS"
+        const val ACTION_SNAP_CORNER = "com.sonicedge.voice.OVERLAY_SNAP_CORNER"
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -89,7 +90,7 @@ class FloatingOverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
-                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
+                    if (!SonicState.current.overlayLocked && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                         dragged = true
                         layoutParams.x = (initialX + dx.toInt()).coerceAtLeast(0)
                         layoutParams.y = (initialY + dy.toInt()).coerceAtLeast(0)
@@ -135,11 +136,27 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_RESET_POS && ::overlayView.isInitialized) {
-            layoutParams.x = 24
-            layoutParams.y = 220
-            prefs.edit().putInt("overlay_x", 24).putInt("overlay_y", 220).apply()
-            windowManager.updateViewLayout(overlayView, layoutParams)
+        if (::overlayView.isInitialized) {
+            when (intent?.action) {
+                ACTION_RESET_POS -> {
+                    layoutParams.x = 24
+                    layoutParams.y = 220
+                    prefs.edit().putInt("overlay_x", 24).putInt("overlay_y", 220).apply()
+                    windowManager.updateViewLayout(overlayView, layoutParams)
+                }
+                ACTION_SNAP_CORNER -> {
+                    val corner = intent.getStringExtra("corner") ?: SonicState.current.overlayCorner
+                    val dm = resources.displayMetrics
+                    val margin = (14 * dm.density).toInt()
+                    val sizePx = (SonicState.current.overlaySizeDp * dm.density).toInt()
+                    val targetX = if (corner.endsWith("right")) (dm.widthPixels - sizePx - margin).coerceAtLeast(margin) else margin
+                    val targetY = if (corner.startsWith("bottom")) (dm.heightPixels - sizePx - margin * 5).coerceAtLeast(margin) else (margin * 5)
+                    layoutParams.x = targetX
+                    layoutParams.y = targetY
+                    prefs.edit().putInt("overlay_x", targetX).putInt("overlay_y", targetY).apply()
+                    windowManager.updateViewLayout(overlayView, layoutParams)
+                }
+            }
         }
         return START_STICKY
     }
@@ -148,7 +165,7 @@ class FloatingOverlayService : Service() {
 
     private fun renderState(cfg: SonicConfig) {
         if (!::overlayView.isInitialized) return
-        val key = "${cfg.muted}|${cfg.nsEnabled}|${cfg.aecEnabled}|${cfg.overlaySizeDp}|${cfg.overlayAlphaPct}"
+        val key = "${cfg.muted}|${cfg.nsEnabled}|${cfg.aecEnabled}|${cfg.overlaySizeDp}|${cfg.overlayAlphaPct}|${cfg.overlayAutoHide}|${cfg.overlayLocked}"
         if (key == lastRenderKey) return
         lastRenderKey = key
 
@@ -161,7 +178,8 @@ class FloatingOverlayService : Service() {
         handle?.setBackgroundResource(
             if (cfg.muted) R.drawable.bg_overlay_ring_muted else R.drawable.bg_overlay_ring
         )
-        overlayView.alpha = (cfg.overlayAlphaPct / 100f).coerceIn(0.4f, 1f)
+        val baseAlpha = (cfg.overlayAlphaPct / 100f).coerceIn(0.4f, 1f)
+        overlayView.alpha = if (cfg.overlayAutoHide && !isExpanded) (baseAlpha * 0.55f).coerceAtLeast(0.28f) else baseAlpha
 
         btnMute?.apply {
             text = if (cfg.muted) "MUTED" else "MIC"

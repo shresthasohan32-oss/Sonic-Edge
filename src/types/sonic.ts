@@ -13,9 +13,13 @@ export type SquadConnectionStatus =
   | 'connected'
   | 'reconnecting';
 
+export type SquadRole = 'IGL' | 'Rusher' | 'Sniper' | 'Support';
+
 export interface SquadPeer {
   id: string;
   displayName: string;
+  role: SquadRole;
+  isHost: boolean;
   muted: boolean;
   deafened: boolean;
   speaking: boolean;
@@ -23,6 +27,7 @@ export interface SquadPeer {
   joinedAt: number;
   volume: number; // 0 to 1.5 (local only)
   rtcState: 'connecting' | 'connected' | 'failed';
+  client?: 'web' | 'android';
 }
 
 export type GamingModeId =

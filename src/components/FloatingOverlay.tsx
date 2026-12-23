@@ -11,6 +11,7 @@ import {
   Waves,
   X,
 } from 'lucide-react';
+import sonicLogo from '../assets/images/sonic_edge_logo.jpg';
 import type { AudioConfig, OverlayConfig, SquadPeer } from '../types/sonic';
 
 interface FloatingOverlayProps {
@@ -228,7 +229,7 @@ export function FloatingOverlay({
           }`}
         >
           <img
-            src="/assets/aistudio/Neon_Gaming_Voice_Emblem_7f44cebd.png"
+            src={sonicLogo}
             alt="SONIC EDGE"
             draggable={false}
             className="h-full w-full object-cover pointer-events-none"
